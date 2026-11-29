@@ -1,4 +1,4 @@
-import type { SpeechViseme } from '../rig/articulation'
+import type { SpeechViseme } from '../speech/articulation'
 import type { AutoSpeechPose } from './speechMotion'
 
 export function speechPhraseAmplitudeScale(progress: number): number {

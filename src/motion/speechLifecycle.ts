@@ -1,4 +1,4 @@
-import type { SpeechArticulation } from '../rig/articulation'
+import type { SpeechArticulation } from '../speech/articulation'
 import type { SpeechProsodyPlan } from '../speech/prosody'
 import type { MeropeSpeechEventDetail } from '../speech/speechEvents'
 import { FigureChannel } from '../channel'

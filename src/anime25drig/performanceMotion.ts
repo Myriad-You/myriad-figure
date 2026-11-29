@@ -13,11 +13,6 @@ export {
 } from '../motion/performanceCueTiming'
 export { cueIsSticker } from './performanceCueDefinitions'
 
-type SpeechOwnedDriver = Pick<
-  Anime25DDriver,
-  'eyeSmile' | 'lipCurve' | 'jaw' | 'talking'
->
-
 /** This patch owns only what the per-frame offset cannot reach */
 export function baselineDriverPatch(
   baseline: PerformanceBaseline,
@@ -64,22 +59,6 @@ export function performanceRestDriverPatch(
     ...(baseline ? baselineDriverPatch(baseline) : {}),
     thinking,
     idleSway: !thinking,
-  }
-}
-
-/** A full base refresh must not take mouth ownership during active speech. */
-export function idleSpeechDriverPatch(
-  mood: number,
-  speechActive: boolean,
-): Partial<SpeechOwnedDriver> {
-  if (speechActive) return {}
-  const smile = Math.max(0, (mood - 50) / 80)
-  return {
-    talking: false,
-    jaw: 0,
-    lipCurve: smile * 0.28,
-    // A good mood shows in the eyes too; it stays while she talks.
-    eyeSmile: smile * 0.45,
   }
 }
 

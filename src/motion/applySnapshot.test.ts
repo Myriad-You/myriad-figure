@@ -1,4 +1,4 @@
-import type { SpeechArticulation } from '../rig/articulation'
+import type { SpeechArticulation } from '../speech/articulation'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { musicSignalAt } from '../singing/musicSignal.test-support'

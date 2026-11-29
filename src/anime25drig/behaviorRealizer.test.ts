@@ -5,7 +5,6 @@ import test from 'node:test'
 import { BehaviorScheduler } from '../motion/behaviorScheduler'
 import { mergeBehaviorPlans } from '../motion/humanPerformanceRuntime'
 import { compilePerformanceBehaviorPlan } from '../motion/performanceBehaviorPlan'
-import { compileSpeechBehaviorPlan } from '../motion/speechBehaviorPlan'
 import { realizeAnime25DBehaviorPlan } from './behaviorRealizer'
 import { cueVisualEnvelope } from './performanceMotion'
 import { poseResponseScale } from './poseResponse'
@@ -62,7 +61,8 @@ test('unsupported forms are rejected per behavior while supported peers survive'
       {
         ...supported.behaviors[0]!,
         id: 'plan-b:unsupported',
-        form: { family: 'future-locomotion', id: 'step-left' },
+        // A family this realizer does not know, as a plan from a newer page could carry.
+        form: { family: 'future-locomotion', id: 'step-left' } as unknown as BehaviorPlan['behaviors'][number]['form'],
       },
     ],
   }
@@ -71,48 +71,6 @@ test('unsupported forms are rejected per behavior while supported peers survive'
   assert.equal(realized.reports[1]?.behaviorId, 'plan-b:unsupported')
   assert.equal(realized.reports[1]?.result, 'rejected')
   assert.equal(realized.reports[1]?.reason, 'unsupported-form')
-})
-
-test('co-speech presence and accents realize as procedural motion units', () => {
-  const plan = compileSpeechBehaviorPlan({
-    utteranceId: 'utterance-a',
-    startedAtMs: 1_000,
-    durationMs: 1_200,
-    accents: [{ offsetMs: 500, intensity: 0.84 }],
-  })
-  const realized = realizeAnime25DBehaviorPlan(plan, 900)
-  assert.deepEqual(
-    realized.units.map((unit) => unit.form),
-    ['presence', 'accent'],
-  )
-  assert.ok(realized.units.every((unit) => unit.family === 'co-speech'))
-  assert.ok(realized.reports.every((report) => report.result === 'accepted'))
-})
-
-test('music groove realizes through the same registry', () => {
-  const speech = compileSpeechBehaviorPlan({
-    utteranceId: 'music-template',
-    startedAtMs: 0,
-    durationMs: 1_000,
-    accents: [],
-  })
-  const plan: BehaviorPlan = {
-    ...speech,
-    behaviors: [
-      {
-        ...speech.behaviors[0]!,
-        id: 'music:groove',
-        function: 'entrain',
-        kind: 'rhythmic',
-        source: 'music',
-        form: { family: 'music', id: 'listen' },
-        timing: { ...speech.behaviors[0]!.timing, relax: null, end: null },
-      },
-    ],
-  }
-  const realized = realizeAnime25DBehaviorPlan(plan, 0)
-  assert.equal(realized.units[0]?.family, 'music')
-  assert.equal(realized.reports[0]?.result, 'accepted')
 })
 
 test('missing canonical timing pegs are rejected instead of approximated', () => {

@@ -1,13 +1,11 @@
 // @ts-check
 import antfu from '@antfu/eslint-config'
 
-// The rules Myriad's frontend held this code to before it moved here.
+// The lint rules this package is held to.
 export default antfu(
   {
     formatters: false,
     react: false,
-    // Anime2.5DRig's license and notice.
-    ignores: ['src/anime25drig/vendor/**'],
   },
   {
     rules: {
@@ -58,10 +56,9 @@ export default antfu(
     },
   },
   {
-    // Several 1500-line files grew here before; a warning asks for a split
-    // while the seams are still obvious. Vendored upstream is exempt.
+    // A warning asks for a long module to be split while its seams are still obvious.
     files: ['src/**/*.ts'],
-    ignores: ['**/*.test.ts', '**/*.fixture.ts', 'src/anime25drig/upstream/**'],
+    ignores: ['**/*.test.ts', '**/*.fixture.ts'],
     rules: {
       'max-lines': ['warn', { max: 600, skipBlankLines: true, skipComments: true }],
     },

@@ -1,4 +1,4 @@
-import type { SpeechViseme } from '../rig/articulation'
+import type { SpeechViseme } from './articulation'
 import type { TextVisemeCue } from './textVisemes'
 import { visualSpeechPauseSeconds } from './textTiming'
 

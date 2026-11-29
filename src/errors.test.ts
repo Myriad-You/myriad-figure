@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { poseFromJSON, readAnime25DPlayback, FIGURE_ERROR_TEXT as STAGE_ERROR_TEXT, FigureError as StageError } from '@myriad-you/figure-player'
 import { FIGURE_ERROR_TEXT, FigureError, isFigureErrorCode } from './errors'
-import { formatTemplate } from './rig/formatTemplate'
+import { formatTemplate } from './formatTemplate'
 
 test('what the stage throws is a FigureError, with its code, params and message', () => {
   const thrown: unknown = new StageError('anime25dWebglFailed', { at: 1 })

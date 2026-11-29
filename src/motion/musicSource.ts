@@ -1,4 +1,4 @@
-import type { SpeechArticulation } from '../rig/articulation'
+import type { MusicDirection, MusicReactionPlanner } from '../figureDirection'
 import type { MotionAudioFeatures } from '../singing/audioMotionAnalysis'
 import type { BeatFrame } from '../singing/beatClock'
 import type {
@@ -7,6 +7,7 @@ import type {
   MusicPhrase,
 } from '../singing/musicSignal'
 import type { SingingCue } from '../singing/singingTimeline'
+import type { SpeechArticulation } from '../speech/articulation'
 import type { BehaviorPlan } from './behavior'
 import type { MotionChannel } from './channels'
 import type { MotionLeaseHandle, RigMotionCoordinator } from './coordinator'
@@ -21,7 +22,7 @@ import {
 import { singingPlaybackGap } from '../singing/singingHold'
 import { compileSingingTimeline } from '../singing/singingTimeline'
 import { compileMusicBehaviorPlan } from './musicBehaviorPlan'
-import { MUSIC_QUALITY, MusicReactionPlanner } from './musicReaction'
+import { MUSIC_QUALITY } from './musicReaction'
 import { resolveSingingApply } from './singingApply'
 
 export const SINGING_SAMPLE_INTERVAL_MS = 25
@@ -113,7 +114,7 @@ export class MusicMotionSource {
   private trackInputFingerprint: string | null = null
   private cues: SingingCue[] = []
   private phrases: MusicPhrase[] = []
-  private readonly reaction = new MusicReactionPlanner()
+  private readonly reaction: MusicReactionPlanner
   private musicMode: MusicMode = 'listen'
   private humming = true
   private compileGeneration = 0
@@ -138,8 +139,11 @@ export class MusicMotionSource {
     clock: MusicMotionClock,
     audio: MusicMotionAudio,
     visibility: MusicMotionVisibility,
+    /** Who decides how she takes part in the music. */
+    direction: MusicDirection,
     compileTimeline: SingingTimelineCompiler = compileSingingTimeline,
   ) {
+    this.reaction = direction.createMusicReaction()
     this.coordinator = coordinator
     this.clock = clock
     this.audio = audio

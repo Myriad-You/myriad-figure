@@ -1,4 +1,7 @@
-import type { RigBehaviorFunction, RigBehaviorPhase } from '@myriad-you/figure-player/contract'
+import type { PerformanceCue, RigBehaviorFunction, RigBehaviorPhase } from '@myriad-you/figure-player/contract'
+import type { TouchReaction } from '../interaction/touchReaction'
+import type { MusicMode } from '../singing/musicSignal'
+import type { SpeechGesture } from '../speech/phraseGestures'
 import type { BehaviorResource } from './behaviorResources'
 import type { MotionChannel, MotionSourceId } from './channels'
 
@@ -36,11 +39,18 @@ export interface BehaviorQuality {
   density: number
 }
 
-export interface BehaviorForm {
-  family: string
-  id: string
-  parameters?: Readonly<Record<string, string | number | boolean>>
-}
+type FormParameters = Readonly<Record<string, string | number | boolean>>
+
+/**
+ * What a behavior is, as the realizer reads it: a directed cue, a co-speech presence, accent or gesture, a way of
+ * taking part in music, or a touch reaction. A form of another family, or an id its family does not have, is
+ * realized as nothing (realizeAnime25DBehaviorPlan reports it rejected).
+ */
+export type BehaviorForm =
+  | { family: 'performance-cue'; id: PerformanceCue['intent']; parameters?: FormParameters }
+  | { family: 'co-speech'; id: 'presence' | 'accent' | 'none' | SpeechGesture; parameters?: FormParameters }
+  | { family: 'music'; id: MusicMode; parameters?: FormParameters }
+  | { family: 'touch'; id: TouchReaction; parameters?: FormParameters }
 
 export interface ScheduledBehavior {
   id: string

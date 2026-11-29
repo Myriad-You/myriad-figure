@@ -1,23 +1,15 @@
-import type { MeropePerformanceEventDetail, PerformanceDirective, SpeechPhrase } from '@myriad-you/figure-player/contract'
-import type { SpeechArticulation } from '../rig/articulation'
+import type { MeropePerformanceEventDetail, PerformanceDirective } from '@myriad-you/figure-player/contract'
+import type { CoSpeechDirector } from '../figureDirection'
+import type { SpeechArticulation } from '../speech/articulation'
 import type { SpeechProsodyPlan } from '../speech/prosody'
 import type { BehaviorPlan, BehaviorSnapshot } from './behavior'
 import type { MotionLeaseHandle, RigMotionCoordinator } from './coordinator'
 import type { SpeechIntent, SpeechTextChunk } from './intents'
-import type { PhraseCoverage } from './phrasePlan'
 import type { SpokenUtterance } from './scoreTimeline'
 import type { SpeechLifecycleScheduler } from './speechLifecycle'
 import { FigureChannel } from '../channel'
 import { MEROPE_SPEECH_EVENT, meropeSpeechEventDetail } from '../speech/speechEvents'
-import { continueTextProsody, predictTextProsody } from '../speech/textProsody'
 import { MAX_VISUAL_SPEECH_TEXT_UNITS } from '../speech/textTiming'
-import {
-  directorPhraseCoverage,
-  mergeSpeechPhrases,
-  refineSpeechPhrases,
-  upcomingSpeechText,
-} from './phrasePlan'
-import { compileSpeechBehaviorPlan } from './speechBehaviorPlan'
 import { SpeechMotionLease } from './speechLease'
 import { SpeechLifecycleController } from './speechLifecycle'
 
@@ -43,10 +35,6 @@ export class SpeechMotionSource {
   private rawProsody: SpeechProsodyPlan | null = null
   private prosodyText = ''
   private scheduledWindow = ''
-  private readonly direction = new Map<
-    string,
-    { phrases: SpeechPhrase[]; coverage: PhraseCoverage[] }
-  >()
 
   private intent: SpeechIntent = {
     active: false,
@@ -66,6 +54,8 @@ export class SpeechMotionSource {
 
   constructor(
     private readonly coordinator: RigMotionCoordinator,
+    /** Who decides her gestures and accents as she speaks. */
+    private readonly director: CoSpeechDirector,
     private readonly onChange: (intent: SpeechIntent) => void,
     private readonly activeBehaviors: () => readonly BehaviorSnapshot[] = () => [],
     private readonly scheduler?: SpeechLifecycleScheduler,
@@ -93,7 +83,7 @@ export class SpeechMotionSource {
     source: string
   }): string {
     if (!this.hasPlayback(scope) || !this.rawProsody) return ''
-    return upcomingSpeechText(
+    return this.director.upcomingText(
       this.rawProsody,
       this.externalProsody ? this.prosodyText : this.behaviorText,
       this.activeBehaviors(),
@@ -180,7 +170,7 @@ export class SpeechMotionSource {
     this.mouth.release()
     this.releaseCoSpeech()
     this.listening = false
-    this.direction.clear()
+    this.director.reset()
     this.queuedText = []
     this.textSeq = 0
     this.speechBehaviorPlan = null
@@ -219,7 +209,7 @@ export class SpeechMotionSource {
     detail: Parameters<SpeechLifecycleController['handle']>[0],
   ): void {
     if (detail.phase === 'cancel')
-      this.direction.delete(speechMessageKey(detail))
+      this.director.cancel(speechMessageKey(detail))
     const disposition = this.controller?.handle(detail) ?? 'ignored'
     if (disposition !== 'active') return
     this.prepareBehaviorPlan(detail)
@@ -262,14 +252,14 @@ export class SpeechMotionSource {
 
   /** Predicted prosody is the floor, not a bonus */
   private planFromPredictedText(utteranceId: string): void {
-    const predictedProsody = continueTextProsody(
-      predictTextProsody({
+    const predictedProsody = this.director.predict(
+      {
         utteranceId,
         text: this.behaviorText,
         ...(this.behaviorLocale ? { locale: this.behaviorLocale } : {}),
         startedAtMs: this.speechStartedAtMs,
         streaming: !this.textComplete,
-      }),
+      },
       this.rawProsody,
       this.now(),
     )
@@ -283,17 +273,7 @@ export class SpeechMotionSource {
   ): void {
     if (!event?.messageId) return
     const key = speechMessageKey({ ...event, messageId: event.messageId })
-    const old = this.direction.get(key)
-    const coverage = [
-      ...(old?.coverage ?? []),
-      ...directorPhraseCoverage(plan, this.activeBehaviors()),
-    ].slice(-12)
-    this.direction.set(key, {
-      phrases: mergeSpeechPhrases(old?.phrases ?? [], directive.phrases),
-      coverage,
-    })
-    while (this.direction.size > 8)
-      this.direction.delete(this.direction.keys().next().value!)
+    this.director.direct(key, directive.phrases, plan, this.activeBehaviors())
     if (key === this.messageKey && this.rawProsody) {
       const before = this.intent.prosody
       this.publishProsody(
@@ -337,26 +317,22 @@ export class SpeechMotionSource {
         accents: base.accents,
       })
     }
-    const direction = this.messageKey
-      ? this.direction.get(this.messageKey)
-      : undefined
-    const prosody = refineSpeechPhrases(
+    const { prosody, phrases: phraseCount } = this.director.refine(
       base,
       text,
-      direction?.phrases ?? [],
-      direction?.coverage ?? [],
+      this.messageKey,
       this.intent.prosody,
       this.activeBehaviors(),
       this.now(),
     )
-    if (direction?.phrases.length && previousUtterance !== base.utteranceId) {
+    if (phraseCount && previousUtterance !== base.utteranceId) {
       const changed = prosody.accents.filter(
         (accent, index) => accent.gesture !== base.accents[index]?.gesture,
       ).length
       if (changed) {
         this.channel.trace.mark('director_phrase_effect', {
           utteranceId: base.utteranceId,
-          phraseCount: direction.phrases.length,
+          phraseCount,
           changedAccents: changed,
           disposition: 'queued-revised',
         })
@@ -389,7 +365,7 @@ export class SpeechMotionSource {
     if (key === this.scheduledWindow) return
     this.scheduledWindow = key
     // Original accent indices preserve audio IDs as this window advances.
-    this.speechBehaviorPlan = compileSpeechBehaviorPlan(prosody, { start, end })
+    this.speechBehaviorPlan = this.director.behaviorPlan(prosody, { start, end })
     this.intent = { ...this.intent, behaviorPlan: this.speechBehaviorPlan }
   }
 

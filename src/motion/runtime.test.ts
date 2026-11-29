@@ -1,15 +1,12 @@
 import type { PerformanceDirective } from '@myriad-you/figure-player/contract'
-import type { MusicMotionSource, SingingFrame } from './musicSource'
+import type { MusicMotionSource } from '../defaultDirection/figure'
+import type { SingingFrame } from './musicSource'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { FigureChannel } from '../channel'
+import { createLiveMotionRuntime, createPreviewMotionRuntime, MotionRuntime } from '../defaultDirection/figure'
 import { resolveLoadedMeropeAffect } from '../events/performanceEvents'
 import { RigMotionCoordinator } from './coordinator'
-import {
-  createLiveMotionRuntime,
-  createPreviewMotionRuntime,
-  MotionRuntime,
-} from './runtime'
 
 test('late director keeps its gesture without reinstalling a pre-appraisal standing face', () => {
   const channel = new FigureChannel()
@@ -277,49 +274,6 @@ test('realizer feedback reaches the behavior lifecycle', () => {
   release()
 })
 
-test('a same-strength refinement updates bearing without replaying the reaction', () => {
-  const runtime = new MotionRuntime(new RigMotionCoordinator())
-  const release = runtime.retain()
-  const first = {
-    phase: 'delivery' as const,
-    moodRevision: 3,
-    motionStyle: 'even' as const,
-    plan: {
-      baseline: {
-        expression: 'steady' as const,
-        posture: 'neutral' as const,
-        motionEnergy: 0.8,
-        attention: 0.7,
-      },
-      cues: [
-        {
-          intent: 'respond' as const,
-          atMs: 0,
-          intensity: 1,
-          tempo: 1,
-          fadeInMs: 80,
-          fadeOutMs: 120,
-          interrupt: 'if-lower' as const,
-        },
-      ],
-    },
-  }
-  runtime.performance.handleForTest(first)
-  const planId = runtime.frame().performance?.behaviorPlan?.id
-  runtime.performance.handleForTest({
-    ...first,
-    plan: {
-      ...first.plan,
-      baseline: { ...first.plan.baseline, expression: 'warm' as const },
-    },
-  })
-  const refined = runtime.frame()
-  assert.equal(refined.performance?.behaviorPlan?.id, planId)
-  assert.equal(refined.performance?.directive?.plan.cues.length, 0)
-  assert.equal(refined.bearing?.expression, 'warm')
-  release()
-})
-
 test('each round motion style reaches the shared behavior quality layer', () => {
   const runtime = new MotionRuntime(new RigMotionCoordinator())
   const release = runtime.retain()
@@ -355,40 +309,6 @@ test('each round motion style reaches the shared behavior quality layer', () => 
   assert.equal(runtime.summaryFacts().motionStyle, 'restrained')
   assert.ok(openExtent != null && restrainedExtent != null)
   assert.ok(openExtent > restrainedExtent)
-  release()
-})
-
-test('irritation wears the tense standing face before any performance round', () => {
-  const runtime = new MotionRuntime(new RigMotionCoordinator())
-  const release = runtime.retain()
-  runtime.mood.set(30, 'idle', 70)
-  assert.equal(runtime.frame().bearing?.expression, 'tense')
-  runtime.mood.set(30, 'idle', 40)
-  assert.equal(runtime.frame().bearing?.expression, 'subdued')
-  release()
-})
-
-test('a mood-band change drops a stale performance bearing', () => {
-  const runtime = new MotionRuntime(new RigMotionCoordinator())
-  const release = runtime.retain()
-  runtime.mood.set(70, 'idle', 48)
-  runtime.performance.handleForTest({
-    phase: 'mood',
-    moodRevision: 1,
-    motionStyle: 'even',
-    plan: {
-      baseline: {
-        expression: 'warm',
-        posture: 'open',
-        motionEnergy: 1,
-        attention: 0.5,
-      },
-      cues: [],
-    },
-  })
-  assert.equal(runtime.frame().bearing?.expression, 'warm')
-  runtime.mood.set(30, 'idle', 70)
-  assert.equal(runtime.frame().bearing?.expression, 'tense')
   release()
 })
 

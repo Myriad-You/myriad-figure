@@ -3,6 +3,7 @@ import type { MeropeRigManifest, PerformanceBaseline } from '@myriad-you/figure-
 
 import type { PoseCorrection, PoseCorrectionStageSource } from '@myriad-you/figure-player/workbench'
 
+import type { PlayerDirection } from '../figureDirection'
 import type { PresentedTouchReaction } from '../interaction/touchReaction'
 import type { MotionChannelPolicy } from '../motion/policy'
 import type { MusicMotionSignal } from '../singing/musicSignal'
@@ -15,8 +16,6 @@ import { Anime25DClosedEyePresentation, Anime25DIrisRebound, Anime25DStage, IDEN
 import { sanitizeDriverPatch } from '@myriad-you/figure-player/internals'
 import { IDLE_MOTION_POLICY } from '../motion/policy'
 import { boundRigCapabilities } from '../motion/rigStateSummary'
-
-import { NO_TRACE } from '../trace'
 
 import { ThinkingExpressionOwnership } from './expressionPresets'
 
@@ -41,11 +40,7 @@ export class Anime25DPlayer {
 
   private readonly irisRebound = new Anime25DIrisRebound()
   private readonly closedEyes = new Anime25DClosedEyePresentation()
-  private readonly motion = new Anime25DMotionComposer(
-    this.current,
-    this.closedEyes,
-    this.irisRebound,
-  )
+  private readonly motion: Anime25DMotionComposer
 
   private readonly thinkingExpression = new ThinkingExpressionOwnership()
   private musicSignal: MusicMotionSignal | null = null
@@ -73,10 +68,13 @@ export class Anime25DPlayer {
   constructor(
     canvas: HTMLCanvasElement,
     playback: Anime25DPlaybackDocument,
-    rigManifest?: MeropeRigManifest,
-    private readonly trace: FigureTrace = NO_TRACE,
+    rigManifest: MeropeRigManifest | undefined,
+    private readonly trace: FigureTrace,
+    /** Who decides her idle life, her groove and which source has her pose. */
+    direction: PlayerDirection,
   ) {
-    const motion = this.motion
+    const motion = new Anime25DMotionComposer(this.current, this.closedEyes, this.irisRebound, direction)
+    this.motion = motion
     const driving: Anime25DDriving<MotionFigure> = {
       directedBodyWeight: control => motion.directedBodyWeight(control),
       get jawBoost() { return motion.jawBoost },

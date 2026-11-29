@@ -1,4 +1,4 @@
-import type { SpeechViseme } from '../rig/articulation'
+import type { SpeechViseme } from '../speech/articulation'
 import type { TextVisemeCue } from '../speech/textVisemes'
 import { isMajorVisualSpeechPause, MAX_VISUAL_SPEECH_TEXT_UNITS, visualSpeechPauseActivity } from '../speech/textTiming'
 import { compileTextVisemes } from '../speech/textVisemes'

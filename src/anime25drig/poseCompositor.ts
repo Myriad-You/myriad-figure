@@ -1,12 +1,12 @@
-import type { PoseChannelWeights, PoseKey } from './poseArbitration'
+import type { PoseChannelWeights, PoseKey } from './poseGate'
 import { mixBoundedExpressionChannel } from './performanceExpression'
-import { POSE_KEYS, poseChannelWeight } from './poseArbitration'
+import { POSE_KEYS, poseChannelWeight } from './poseGate'
 
 export type OccupancyOffset = Record<PoseKey, number>
 
 export interface OccupancyLayer {
   offset: Readonly<Partial<OccupancyOffset>>
-  /** Per-channel weight from `resolvePoseGate`, not a single scalar. */
+  /** Per-channel weight from the pose gate, not a single scalar. */
   weights: Readonly<PoseChannelWeights>
 }
 
