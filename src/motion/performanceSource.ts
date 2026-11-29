@@ -1,4 +1,5 @@
 import type { MeropePerformanceEventDetail, PerformanceDirective } from '@myriad-you/figure-player/contract'
+import type { ReactionPolicy } from '../figureDirection'
 import type { MeropeSpeechEventDetail } from '../speech/speechEvents'
 import type { RigBearing } from './bearing'
 import type { BehaviorPlan, BehaviorSnapshot } from './behavior'
@@ -16,13 +17,11 @@ import {
 } from './performanceBehaviorPlan'
 import { PerformanceMotionLeases } from './performanceLeases'
 import { PerformanceLifecycleController } from './performanceLifecycle'
-import { HumanReactionPolicy } from './reactionPolicy'
 import { ScoreTimeline } from './scoreTimeline'
 import { speechMessageKey } from './speechSource'
 
 export class PerformanceMotionSource {
   private readonly leases: PerformanceMotionLeases
-  private readonly reactionPolicy = new HumanReactionPolicy()
   /** The director's score, its beats placed on the clock as their moments become known. */
   private readonly score = new ScoreTimeline()
   private controller: PerformanceLifecycleController | null = null
@@ -41,6 +40,8 @@ export class PerformanceMotionSource {
 
   constructor(
     coordinator: RigMotionCoordinator,
+    /** Who decides which of a directive's cues she plays. */
+    private readonly reactionPolicy: ReactionPolicy,
     private readonly onChange: (intent: PerformanceIntent) => void,
     private readonly externalBehaviors: () => readonly BehaviorSnapshot[] = () => [],
     private readonly onDirective: (

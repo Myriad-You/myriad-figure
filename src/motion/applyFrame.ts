@@ -1,6 +1,6 @@
-import type { RigMotionPort } from '../rig/motionPort'
 import type { RigBearing } from './bearing'
 import type { MotionFrame } from './intents'
+import type { RigMotionPort } from './motionPort'
 import type { ResolvedScore } from './scoreTimeline'
 import { applySingingWrite } from './applySnapshot'
 import { policyFromOwners } from './policy'

@@ -1,4 +1,4 @@
-import type { MusicMode, MusicMotionSignal } from '../singing/musicSignal'
+import type { MusicMode } from '../singing/musicSignal'
 import type { BehaviorQuality } from './behavior'
 
 export const MUSIC_QUALITY: Readonly<Record<MusicMode, BehaviorQuality>> = {
@@ -42,67 +42,4 @@ export const MUSIC_QUALITY: Readonly<Record<MusicMode, BehaviorQuality>> = {
     asymmetry: 0.3,
     density: 0.3,
   },
-}
-
-/** Below this the character is listening rather than joining in. */
-const PARTICIPATION_ENERGY = 0.12
-const PARTICIPATION_HOLD_MS = 400
-
-export class MusicReactionPlanner {
-  private quietSince = Number.NaN
-  private quietParticipationSince = Number.NaN
-  private nextChoiceAt = 0
-  private humming = false
-  private seed = 1
-
-  reset(trackId: string): void {
-    this.quietSince = Number.NaN
-    this.quietParticipationSince = Number.NaN
-    this.nextChoiceAt = 0
-    this.humming = false
-    this.seed = 2166136261
-    for (const char of trackId)
-      this.seed = Math.imul(this.seed ^ char.charCodeAt(0), 16777619) >>> 0
-  }
-
-  sample(
-    signal: Readonly<MusicMotionSignal>,
-    nowMs: number,
-    paused: boolean,
-    hasLyrics: boolean,
-  ): MusicMode {
-    if (paused) return 'settle'
-    const silent = signal.audio !== null && signal.audio.energy < 0.025
-    if (!silent) this.quietSince = Number.NaN
-    else if (!Number.isFinite(this.quietSince)) this.quietSince = nowMs
-    // Do not turn a gap between two drum hits into a participation change.
-    if (silent && nowMs - this.quietSince >= 350) return 'settle'
-    if (
-      hasLyrics &&
-      signal.phrase &&
-      signal.sampleTimeSeconds < signal.phrase.end
-    ) {
-      return 'sing'
-}
-    if (hasLyrics || !signal.audio) return 'listen'
-    const under = signal.audio.energy < PARTICIPATION_ENERGY
-    if (!under) { this.quietParticipationSince = Number.NaN
-}
-    else if (!Number.isFinite(this.quietParticipationSince)) {
-      this.quietParticipationSince = nowMs
-    }
-    if (under && nowMs - this.quietParticipationSince >= PARTICIPATION_HOLD_MS) {
-      return 'listen'
-    }
-    if (nowMs >= this.nextChoiceAt) {
-      this.humming = !this.humming
-      this.seed ^= this.seed << 13
-      this.seed ^= this.seed >>> 17
-      this.seed ^= this.seed << 5
-      const random = (this.seed >>> 0) / 4294967296
-      this.nextChoiceAt =
-        nowMs + (this.humming ? 3.2 + random * 4.8 : 2.4 + random * 4.2) * 1_000
-    }
-    return this.humming ? 'hum' : 'listen'
-  }
 }

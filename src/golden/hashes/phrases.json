@@ -1,0 +1,135 @@
+{
+  "frames": 1440,
+  "final": {
+    "driver": "c0d710f4",
+    "gpu": "4e0c62a7",
+    "port": "9bce26d4",
+    "trace": "d41650e7",
+    "summary": "83dedded"
+  },
+  "trajectory": [
+    {
+      "atMs": 1017,
+      "driver": "e9356450",
+      "port": "866d2f35"
+    },
+    {
+      "atMs": 2000,
+      "driver": "402e4fb6",
+      "port": "6f121680"
+    },
+    {
+      "atMs": 3017,
+      "driver": "3b7291e4",
+      "port": "05cce249"
+    },
+    {
+      "atMs": 4017,
+      "driver": "b8c1f810",
+      "port": "7adb09b9"
+    },
+    {
+      "atMs": 5000,
+      "driver": "a3769ae7",
+      "port": "72aa6629"
+    },
+    {
+      "atMs": 6000,
+      "driver": "0e0fdd67",
+      "port": "91818d2c"
+    },
+    {
+      "atMs": 7000,
+      "driver": "cbd4ca1c",
+      "port": "e2b45850"
+    },
+    {
+      "atMs": 8000,
+      "driver": "954d2c60",
+      "port": "c5d8993f"
+    },
+    {
+      "atMs": 9000,
+      "driver": "fcbb8162",
+      "port": "02b44cd7"
+    },
+    {
+      "atMs": 10017,
+      "driver": "acceed8c",
+      "port": "895cee26"
+    },
+    {
+      "atMs": 11017,
+      "driver": "b97343e4",
+      "port": "a288160b"
+    },
+    {
+      "atMs": 12017,
+      "driver": "a69af590",
+      "port": "603d8368"
+    },
+    {
+      "atMs": 13017,
+      "driver": "13c82e84",
+      "port": "b7279dbb"
+    },
+    {
+      "atMs": 14017,
+      "driver": "2968a942",
+      "port": "608f03ca"
+    },
+    {
+      "atMs": 15017,
+      "driver": "7a003206",
+      "port": "572b748a"
+    },
+    {
+      "atMs": 16017,
+      "driver": "3f34e8b2",
+      "port": "c654e871"
+    },
+    {
+      "atMs": 17017,
+      "driver": "66e7c556",
+      "port": "ebb72dce"
+    },
+    {
+      "atMs": 18017,
+      "driver": "3021c8f6",
+      "port": "02c87eb7"
+    },
+    {
+      "atMs": 19017,
+      "driver": "844a261a",
+      "port": "4e3f56a9"
+    },
+    {
+      "atMs": 20000,
+      "driver": "db386790",
+      "port": "36b40f7a"
+    },
+    {
+      "atMs": 21000,
+      "driver": "038fe76c",
+      "port": "de1020fa"
+    },
+    {
+      "atMs": 22000,
+      "driver": "93149dc8",
+      "port": "126e5fa4"
+    },
+    {
+      "atMs": 23000,
+      "driver": "954a706c",
+      "port": "de172dac"
+    },
+    {
+      "atMs": 24000,
+      "driver": "c0d710f4",
+      "port": "9bce26d4"
+    }
+  ],
+  "observed": {
+    "cancelledSpeech": 1
+  }
+}

@@ -18,6 +18,16 @@ export interface SpeechProsodyPlan extends SpeechProsodyTimeline {
   startedAtMs: number
 }
 
+/** What an utterance's text is, for placing its accents. */
+export interface TextProsodyInput {
+  utteranceId: string
+  text: string
+  locale?: string
+  startedAtMs: number
+  /** Do not invent a movable midpoint while more text can still arrive. */
+  streaming?: boolean
+}
+
 const MIN_ACCENT_GAP_MS = 360
 export const MAX_AUDIO_PROSODY_MS = 30_000
 export const MAX_AUDIO_PROSODY_ACCENTS =

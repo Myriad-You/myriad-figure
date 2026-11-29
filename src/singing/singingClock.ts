@@ -1,4 +1,4 @@
-import type { SpeechArticulation, SpeechViseme } from '../rig/articulation'
+import type { SpeechArticulation, SpeechViseme } from '../speech/articulation'
 import type { SingingCue } from './singingTimeline'
 
 const REST_ARTICULATION: SpeechArticulation = {

@@ -1,6 +1,6 @@
-import type { SpeechArticulation } from '../rig/articulation'
-import type { RigMotionPort } from '../rig/motionPort'
 import type { MusicMotionSignal } from '../singing/musicSignal'
+import type { SpeechArticulation } from '../speech/articulation'
+import type { RigMotionPort } from './motionPort'
 import type { SingingApply } from './singingApply'
 import { restSingingArticulation } from '../singing/singingClock'
 

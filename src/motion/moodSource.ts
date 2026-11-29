@@ -1,9 +1,9 @@
 import type { MeropeActivity, MoodBand } from '@myriad-you/figure-player/contract'
+import type { StandingPolicy } from '../figureDirection'
 import type { RigBearing } from './bearing'
 import type { MotionLeaseHandle, RigMotionCoordinator } from './coordinator'
 import type { MoodIntent } from './intents'
 import { moodBand } from '@myriad-you/figure-player/contract'
-import { standingBearingFromAffect } from './bearing'
 
 const DEFAULT_MOOD = 70
 const DEFAULT_AROUSAL = 48
@@ -18,10 +18,7 @@ export class MoodMotionSource {
   }
 
   private band: MoodBand = moodBand(DEFAULT_MOOD, DEFAULT_AROUSAL)
-  private bearing: RigBearing = standingBearingFromAffect(
-    DEFAULT_MOOD,
-    DEFAULT_AROUSAL,
-  )
+  private bearing: RigBearing
 
   constructor(
     private readonly coordinator: RigMotionCoordinator,
@@ -29,7 +26,10 @@ export class MoodMotionSource {
       intent: MoodIntent,
       bandChanged: boolean,
     ) => void,
-  ) {}
+    private readonly standing: StandingPolicy,
+  ) {
+    this.bearing = standing.bearing(DEFAULT_MOOD, DEFAULT_AROUSAL)
+  }
 
   current(): MoodIntent {
     return this.intent
@@ -49,7 +49,7 @@ export class MoodMotionSource {
     this.intent = { mood, arousal, activity }
     this.band = nextBand
     if (bandChanged) {
-      this.bearing = standingBearingFromAffect(mood, arousal)
+      this.bearing = this.standing.bearing(mood, arousal)
     }
     this.handle =
       this.coordinator.renew(this.handle, ['expression']) ??

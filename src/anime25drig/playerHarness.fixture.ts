@@ -1,7 +1,5 @@
-import type { MeropeRigManifest } from '@myriad-you/figure-player/contract'
 import { resetCachedAtlasImagesForTests } from '@myriad-you/figure-player/internals'
-import { mulberry32 } from '../rig/rigFuzz.fixture'
-import { Anime25DPlayer } from './player'
+import { mulberry32 } from '../testing/random.fixture'
 
 /** What a run of the player in Node showed. */
 export interface PlayerRun {
@@ -11,50 +9,10 @@ export interface PlayerRun {
   drawn: number
 }
 
-/**
- * Builds the real player on a manifest, loads its package, plays it through its ranges and (`swap`) swaps it in again,
- * with the GPU, the DOM and chance stood in for: the same manifest draws the same, every time. Everything the manifest
- * reaches on the CPU runs as it does on a page.
- */
-export async function playManifest(manifest: MeropeRigManifest, frames = 4, swap = true): Promise<PlayerRun> {
-  const run: PlayerRun = { nonFinite: null, drawn: 0x811C9DC5 }
-  const restore = installFakeDom()
-  try {
-    const player = new Anime25DPlayer(fakeCanvas(run) as unknown as HTMLCanvasElement, manifest.anime25dPlayback!, manifest)
-    try {
-      await player.loadAtlas(manifest.textures[0].url)
-      player.resize(300, 400, 1)
-      play(player, frames)
-      if (swap) {
-        await player.replaceLivePackage(manifest.anime25dPlayback!, manifest, manifest.textures[0].url)
-        play(player, frames)
-      }
-      player.inspect()
-      player.debugSnapshot()
-      player.hitTestTouch(150, 120)
-    } finally {
-      player.dispose()
-    }
-  } finally {
-    restore()
-  }
-  return run
-}
-
-function play(player: Anime25DPlayer, frames: number): void {
-  for (let frame = 0; frame < frames; frame += 1) {
-    const at = frames > 1 ? (frame / (frames - 1)) * 2 - 1 : 1
-    player.setTarget({
-      headYaw: at, headPitch: -at, headRoll: at, bodyLean: at, jaw: Math.abs(at), lidL: 1 - Math.abs(at),
-      handWaveL: frame > 1 ? 1 : 0, eyeCry: frame === 2 ? 1 : 0, thinking: frame === 3,
-    })
-    player.tick(0.25)
-  }
-}
-
 const GL_SIZES = new Set(['MAX_TEXTURE_SIZE', 'MAX_VERTEX_ATTRIBS', 'MAX_TEXTURE_IMAGE_UNITS', 'MAX_SAMPLES'])
 
-function fakeCanvas(run: PlayerRun) {
+/** A canvas whose WebGL2 context counts every float it is given into `run`. */
+export function fakeCanvas(run: PlayerRun) {
   const canvas = new (globalThis.HTMLCanvasElement as unknown as new () => Record<string, unknown>)()
   const gl = fakeGl(run, canvas)
   canvas.getContext = (kind: string) => (kind === 'webgl2' ? gl : null)
@@ -115,7 +73,8 @@ const MAX_CANVAS_PIXELS = 16_384 * 16_384 / 4
 /** The atlas as it decodes, whatever size the manifest says: small, so a run is quick. */
 const ATLAS_EDGE = 256
 
-function installFakeDom(): () => void {
+/** The DOM, images and `Math.random` (seeded) a player in Node needs; returns what puts them back. */
+export function installFakeDom(): () => void {
   const previous = new Map<string, unknown>()
   const set = (name: string, value: unknown) => {
     previous.set(name, (globalThis as Record<string, unknown>)[name])

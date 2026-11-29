@@ -1,3 +1,4 @@
+import type { IdlePicker } from '../figureDirection'
 import {
   mixBoundedExpressionChannel,
   mixEyeOpen,
@@ -57,36 +58,6 @@ interface RandomActionTarget {
   armPos: number
 }
 
-interface ActionDefinition {
-  name: RandomActionName
-  minimumDuration: number
-  maximumDuration: number
-  weight?: number
-  /** Feelings the clip may be played with, picked afresh each time. */
-  moods?: readonly IdleMood[]
-}
-
-type RandomSource = () => number
-
-const IDLE_ACTIONS: readonly ActionDefinition[] = [
-  { name: 'postureShift', minimumDuration: 2.4, maximumDuration: 4.2, moods: ['relaxed', 'content', 'pensive'] },
-  { name: 'headDrift', minimumDuration: 2.6, maximumDuration: 4.4, moods: ['curious', 'content', 'pensive'] },
-  { name: 'shoulderEase', minimumDuration: 2.8, maximumDuration: 4.6, moods: ['relaxed', 'content'] },
-  {
-    name: 'softBlink',
-    minimumDuration: 1.6,
-    maximumDuration: 2.1,
-    weight: 0.8,
-    moods: ['content', 'relaxed'],
-  },
-  { name: 'smile', minimumDuration: 1.8, maximumDuration: 2.6, weight: 0.9 },
-  { name: 'curiousTilt', minimumDuration: 2.2, maximumDuration: 3.4, weight: 0.8 },
-  { name: 'ponder', minimumDuration: 2.8, maximumDuration: 4.2, weight: 0.7 },
-  { name: 'hum', minimumDuration: 3.2, maximumDuration: 4.6, weight: 0.6 },
-  { name: 'yawn', minimumDuration: 2.6, maximumDuration: 3.4, weight: 0.25 },
-  { name: 'wink', minimumDuration: 1.6, maximumDuration: 2.2, weight: 0.2 },
-]
-
 type MoodFace = Pick<
   RandomActionFrame,
   'brow' | 'browAngSym' | 'eyeOpen' | 'irisScale' | 'eyeSmile' | 'eyeWide' | 'eyeX' | 'eyeY' | 'mouthForm' | 'mouthOpen' | 'mouthRound'
@@ -124,12 +95,6 @@ const NEUTRAL_FRAME: RandomActionFrame = {
 }
 
 const RELEASE_DURATION = 0.38
-const RESUME_DELAY_MIN = 0.24
-const RESUME_DELAY_MAX = 0.42
-/** Displaced resume: longer than the toggle delay so a beat does not manufacture idle; shorter than the full idle gap. */
-const DISPLACED_RESUME_MIN = 0.9
-const DISPLACED_RESUME_MAX = 1.8
-
 /** Idle stops competing for the body at this cue envelope. Director beats block rather than only attenuate. */
 export const DIRECTED_BODY_BLOCK_LEVEL = 0.15
 
@@ -149,8 +114,8 @@ export class RandomActionController {
   private readonly releaseFrom: RandomActionFrame = { ...NEUTRAL_FRAME }
   private initialized = false
   private available = false
-  private activeIndex = -1
-  private lastIndex = -1
+  private activeAction: RandomActionName | null = null
+  private lastAction: RandomActionName | null = null
   private actionStartedAt = 0
   private actionDuration = 1
   private actionDirection = 1
@@ -162,7 +127,7 @@ export class RandomActionController {
   private displaced = false
   private handoffDuration = HANDOFF_MIN
 
-  constructor(private readonly random: RandomSource = Math.random) {}
+  constructor(private readonly picker: IdlePicker) {}
 
   sample(
     timeSeconds: number,
@@ -178,7 +143,7 @@ export class RandomActionController {
     }
 
     if (!available) {
-      if (this.activeIndex >= 0) {
+      if (this.activeAction !== null) {
         this.resolveAction(now)
         this.beginRelease(now)
       }
@@ -198,11 +163,11 @@ export class RandomActionController {
     this.displaced = false
 
     if (this.releasing) this.resolveRelease(now)
-    if (this.activeIndex >= 0) {
+    if (this.activeAction !== null) {
       if (now < this.actionStartedAt + this.actionDuration) {
         return this.resolveAction(now)
       }
-      this.activeIndex = -1
+      this.activeAction = null
       writeNeutral(this.output)
     }
 
@@ -214,74 +179,42 @@ export class RandomActionController {
   }
 
   getActiveMood(): IdleMood | null {
-    return this.activeIndex >= 0 ? this.actionMood : null
+    return this.activeAction !== null ? this.actionMood : null
   }
 
   getActiveAction(): RandomActionName | null {
-    return this.activeIndex >= 0
-      ? (this.catalog()[this.activeIndex]?.name ?? null)
-      : null
-  }
-
-  private catalog(): readonly ActionDefinition[] {
-    return IDLE_ACTIONS
+    return this.activeAction
   }
 
   private scheduleFirstAction(now: number): void {
-    this.nextActionAt = now + this.randomRange(1.2, 2)
+    this.nextActionAt = now + this.picker.firstDelaySeconds()
   }
 
   private scheduleResumeAction(now: number): void {
-    this.nextActionAt =
-      now + this.randomRange(RESUME_DELAY_MIN, RESUME_DELAY_MAX)
+    this.nextActionAt = now + this.picker.resumeDelaySeconds(false)
   }
 
   private scheduleDisplacedAction(now: number): void {
-    this.nextActionAt =
-      now + this.randomRange(DISPLACED_RESUME_MIN, DISPLACED_RESUME_MAX)
+    this.nextActionAt = now + this.picker.resumeDelaySeconds(true)
   }
 
   private beginAction(now: number): void {
     this.releasing = false
-    this.activeIndex = this.nextActionIndex()
-    this.lastIndex = this.activeIndex
-    const actions = this.catalog()
-    const action = actions[this.activeIndex] ?? actions[0]
+    const choice = this.picker.choose(this.lastAction)
+    this.activeAction = choice.action
+    this.lastAction = choice.action
     this.actionStartedAt = now
-    this.actionDuration = this.randomRange(
-      action.minimumDuration,
-      action.maximumDuration,
-    )
-    this.actionDirection = this.randomUnit() < 0.5 ? -1 : 1
-    this.actionIntensity = this.randomRange(0.75, 1.25)
-    const moods = action.moods ?? []
-    this.actionMood = moods.length > 0
-      ? moods[Math.min(moods.length - 1, Math.floor(this.randomUnit() * moods.length))]
-      : null
-    this.nextActionAt = now + this.actionDuration + this.randomRange(2.8, 7.5)
+    this.actionDuration = choice.durationSeconds
+    this.actionDirection = choice.direction
+    this.actionIntensity = choice.intensity
+    this.actionMood = choice.mood
+    this.nextActionAt = now + this.actionDuration + choice.restSeconds
     copyFrame(this.actionFrom, this.output)
     this.handoffDuration = idleHandoffSeconds(this.actionFrom)
   }
 
-  private nextActionIndex(): number {
-    const actions = this.catalog()
-    if (actions.length <= 1) return 0
-    let total = 0
-    for (let index = 0; index < actions.length; index += 1) {
-      if (index === this.lastIndex) continue
-      total += actionWeight(actions[index])
-    }
-    let pick = this.randomUnit() * total
-    for (let index = 0; index < actions.length; index += 1) {
-      if (index === this.lastIndex) continue
-      pick -= actionWeight(actions[index])
-      if (pick <= 0) return index
-    }
-    return this.lastIndex === 0 ? 1 : 0
-  }
-
   private resolveAction(now: number): Readonly<RandomActionFrame> {
-    const action = this.catalog()[this.activeIndex]
+    const action = this.activeAction
     if (!action) return this.output
     const progress = clamp(
       (now - this.actionStartedAt) / this.actionDuration,
@@ -300,7 +233,7 @@ export class RandomActionController {
     const intensity = this.actionIntensity
     writeNeutral(this.output)
 
-    switch (action.name) {
+    switch (action) {
       case 'postureShift': {
         // The body settles first; the head is carried round after it.
         this.output.angleY = 0.1 * following * intensity
@@ -452,7 +385,7 @@ export class RandomActionController {
 
   private beginRelease(now: number): void {
     copyFrame(this.releaseFrom, this.output)
-    this.activeIndex = -1
+    this.activeAction = null
     this.releaseStartedAt = now
     this.releasing = true
   }
@@ -475,15 +408,6 @@ export class RandomActionController {
     }
     return this.output
   }
-
-  private randomRange(minimum: number, maximum: number): number {
-    return minimum + (maximum - minimum) * this.randomUnit()
-  }
-
-  private randomUnit(): number {
-    const value = this.random()
-    return Number.isFinite(value) ? clamp(value, 0, 1) : 0.5
-  }
 }
 
 /** A larger leftover pose needs longer to shed; a faint one is gone at once. */
@@ -497,12 +421,6 @@ export function idleHandoffSeconds(
   }
   const share = clamp(peak / HANDOFF_FULL_RESIDUE, 0, 1)
   return mix(HANDOFF_MIN, HANDOFF_MAX, share)
-}
-
-function actionWeight(action: ActionDefinition): number {
-  const weight = action.weight
-  if (weight == null || !Number.isFinite(weight) || weight <= 0) return 1
-  return weight
 }
 
 const ACTION_OFFSET_KEYS = [

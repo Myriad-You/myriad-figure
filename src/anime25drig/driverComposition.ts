@@ -4,8 +4,8 @@ import type { Anime25DDriver } from '@myriad-you/figure-player'
 import type { SingingGroovePose } from '../singing/singingGroove'
 import type { AmbientPose } from './ambientMotion'
 import type { PerformanceExpressionOffset } from './performanceExpression'
-import type { PoseGate } from './poseArbitration'
 import type { OccupancyOffset } from './poseCompositor'
+import type { PoseGate } from './poseGate'
 import type { RandomActionFrame } from './randomAction'
 import type { CoSpeechExpressionOffset } from './speechExpression'
 import type { AutoSpeechPose } from './speechMotion'
@@ -14,8 +14,8 @@ import type { ThinkingMotionPose } from './thinkingMotion'
 import { IDENTITY_DRIVER } from '@myriad-you/figure-player'
 import { semanticRollMotionOffset, semanticVerticalMotionOffset, speechBrowMotionOffset, speechHeadMotionOffset } from './expressiveMotionEnvelope'
 import { applyPerformanceExpressionExtras, mixBoundedExpressionChannel, mixEyeOpen } from './performanceExpression'
-import { POSE_KEY_DRIVER_FIELDS, POSE_KEYS } from './poseArbitration'
 import { accumulateOccupancyOffset, accumulatePoseChannel } from './poseCompositor'
+import { POSE_KEY_DRIVER_FIELDS, POSE_KEYS } from './poseGate'
 
 /** The idle sway as a pose source: the head's turn, nod and tilt and the body's lean, in pose keys. */
 export type IdleSwayPose = Pick<OccupancyOffset, 'angleX' | 'angleY' | 'angleZ' | 'body'>
@@ -81,7 +81,7 @@ export function resolveAnime25DStylizedTargets(
  * body, eyes and brow.
  *
  * Every shared pose producer contributes a layer with the weight
- * `resolvePoseGate` derived from ownership and occupancy. Ambient motion,
+ * the pose arbiter gave it (FigureDirection.createPoseArbiter). Ambient motion,
  * random action, groove, thinking, idle sway, directed expression and co-speech
  * therefore land on the driver once instead of rewriting it in call order.
  *

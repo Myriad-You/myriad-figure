@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   PERFORMANCE_CUE_DEFINITIONS,
@@ -20,8 +19,6 @@ test('resource hierarchy permits independent limbs but conflicts with parents', 
 })
 
 test('the rig channels are what this rig can drive, not leftover coarseness', () => {
-  const boundary = source('../rig/README.md')
-  assert.match(boundary, /no shoulder, elbow, wrist, leg, foot/)
   for (const limb of ['body.arm.left', 'body.arm.right', 'body.hand.left']) {
     assert.deepEqual(
       rigChannelsForResources([limb as Parameters<typeof rigChannelsForResources>[0][number]]),
@@ -46,12 +43,6 @@ test('coarse channel names remain a loss-aware compatibility projection', () => 
 })
 
 test('coarse channels stay derived, never a second authored list', () => {
-  for (const registry of [
-    source('../anime25drig/performanceCueDefinitions.ts'),
-    source('./performanceCues.ts'),
-  ]) {
-    assert.doesNotMatch(registry, /^\s*channels: /m)
-  }
   for (const [intent, definition] of Object.entries(
     PERFORMANCE_CUE_DEFINITIONS,
   )) {
@@ -94,21 +85,13 @@ test('every cue declares the fine-grained resources its pose actually writes', (
   }
 })
 
-function source(relative: string): string {
-  return readFileSync(new URL(relative, import.meta.url), 'utf8')
-}
-
 // That the director's list matches this one is checked where both are checked out: Myriad's
 // frontend/src/features/merope/figureCore.test.ts.
-test('the resource vocabulary stays inside the rig boundary', () => {
-  const local = source('./behaviorResources.ts')
-  const boundary = source('../rig/README.md')
-  assert.match(boundary, /no shoulder, elbow, wrist, leg, foot/)
-  for (const forbidden of ['legs', 'foot', 'feet', 'locomotion']) {
-    assert.doesNotMatch(
-      local,
-      new RegExp(`body\\.${RegExp.escape(forbidden)}`),
-      forbidden,
-    )
+test('no channel of the rig is a leg, a foot or locomotion', () => {
+  const resources = resourcesForRigChannels(['mouth', 'expression', 'gaze', 'headBody'])
+  assert.ok(resources.length > 0)
+  for (const resource of resources) {
+    assert.doesNotMatch(resource, /\.(?:legs?|foot|feet|locomotion)\b/, resource)
+    assert.ok(resourceInGroup(resource, resource.split('.')[0] as 'face' | 'body' | 'secondary'), resource)
   }
 })

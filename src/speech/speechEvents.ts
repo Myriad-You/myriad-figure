@@ -1,5 +1,5 @@
 import type { FigureChannel } from '../channel'
-import type { SpeechArticulation, SpeechViseme } from '../rig/articulation'
+import type { SpeechArticulation, SpeechViseme } from './articulation'
 import type { SpeechGesture } from './phraseGestures'
 import type { SpeechProsodyPlan } from './prosody'
 import { SPEECH_GESTURES } from './phraseGestures'

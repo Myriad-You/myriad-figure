@@ -1,7 +1,7 @@
+import type { GrooveChoreographer, GrooveMotif } from '../figureDirection'
 import type { BehaviorQuality } from '../motion/behavior'
 import type { MusicMode, MusicMotionSignal } from './musicSignal'
 import { MinimumJerkMotion } from '../math/minimumJerk'
-import { MIN_BEAT_PERIOD } from './beatClock'
 import {
   MUSIC_PHRASE_PREPARATION_SECONDS,
   MUSIC_PHRASE_RELEASE_SECONDS,
@@ -18,31 +18,6 @@ export interface SingingGroovePose {
   brow: number
 }
 
-export const MIN_SINGING_NOD_INTERVAL_SECONDS = 1.05
-
-/** Without a lock, an onset this soon after the last one is a subdivision. */
-const UNLOCKED_NOD_MIN_ONSET_GAP = MIN_BEAT_PERIOD
-
-const NOD_ARRIVAL_SECONDS = 0.42
-const NOD_ARRIVAL_FLOOR = 0.32
-/** An accent placed without a lock is a guess */
-const GUESSED_NOD_DEPTH_SCALE = 0.5
-const GUESSED_NOD_ARRIVAL_SCALE = 1.3
-
-export function singingNodBeatStride(bpm: number): 1 | 2 | 4 {
-  if (!(bpm > 0) || !Number.isFinite(bpm)) return 1
-  if (60 / bpm >= MIN_SINGING_NOD_INTERVAL_SECONDS) return 1
-  return 120 / bpm >= MIN_SINGING_NOD_INTERVAL_SECONDS ? 2 : 4
-}
-
-interface Motif {
-  roll: number
-  yaw: number
-  torso: number
-  offset: number
-  nods: number
-}
-
 const ZERO: SingingGroovePose = {
   angleX: 0,
   angleY: 0,
@@ -53,8 +28,9 @@ const ZERO: SingingGroovePose = {
   eyeX: 0,
   brow: 0,
 }
-const FIRST: Motif = { roll: 0.8, yaw: 0.3, torso: 0.76, offset: 0, nods: 0.7 }
-const MOTIF_KEYS = Object.keys(FIRST) as (keyof Motif)[]
+/** The motif a groove starts from, before any is chosen. */
+export const FIRST_GROOVE_MOTIF: Readonly<GrooveMotif> = { roll: 0.8, yaw: 0.3, torso: 0.76, offset: 0, nods: 0.7 }
+const MOTIF_KEYS = Object.keys(FIRST_GROOVE_MOTIF) as (keyof GrooveMotif)[]
 const TAU = Math.PI * 2
 
 const MANNER_REST = {
@@ -93,32 +69,26 @@ export class SingingGrooveController {
   private participation = 0
   private phraseAmount = 0
   private modeAmount = 0
-  private lastNodAt = Number.NEGATIVE_INFINITY
   private nodReleaseAt = Number.POSITIVE_INFINITY
   private nodRecovery = 0.6
-  private lastNodBeat = -1
-  private lastOnsetAt = Number.NEGATIVE_INFINITY
-  private stride: 1 | 2 | 4 = 2
   private swayBeats: 4 | 8 = 4
   private readonly motifMotion = Object.fromEntries(
     MOTIF_KEYS.map((key) => {
       const motion = new MinimumJerkMotion()
-      motion.retarget(-2, FIRST[key], 1)
+      motion.retarget(-2, FIRST_GROOVE_MOTIF[key], 1)
       motion.sample(0)
       return [key, motion]
     }),
-  ) as Record<keyof Motif, MinimumJerkMotion>
+  ) as Record<keyof GrooveMotif, MinimumJerkMotion>
 
-  private motif: Motif = { ...FIRST }
-  private motifAt = 0
-  private nextMotifAt = 0
   private lastPhraseStart = Number.NaN
-  private seed = 0x5E71C3
   private trackId: string | null = null
   private armMotion = false
   private lockedFrequency = 0
   private onTempo = 1
   private readonly manner = { ...MANNER_REST }
+
+  constructor(private readonly choreographer: GrooveChoreographer) {}
 
   setArmMotion(enabled: boolean): void {
     this.armMotion = enabled
@@ -127,14 +97,10 @@ export class SingingGrooveController {
   setTrack(trackId: string | null): void {
     if (trackId === this.trackId) return
     this.trackId = trackId
-    this.seed = 2166136261
-    for (const char of trackId ?? '')
-      this.seed = Math.imul(this.seed ^ char.charCodeAt(0), 16777619) >>> 0
+    this.choreographer.setTrack(trackId)
     this.sampleTime = Number.NaN
     this.observedAt = Number.NaN
-    this.lastNodBeat = -1
     this.lastPhraseStart = Number.NaN
-    this.nextMotifAt = 0
     // The body phase and the in-flight nod belong to the body, not the track.
   }
 
@@ -214,11 +180,14 @@ export class SingingGrooveController {
     const phraseStart = signal?.phrase?.start
     const phraseChanged =
       phraseStart !== undefined && phraseStart !== this.lastPhraseStart
-    if (
-      active &&
-      (now >= this.nextMotifAt || (phraseChanged && now - this.motifAt >= 0.8))
-    ) {
-      this.chooseMotif(now, bpm)
+    const motif = active ? this.choreographer.motif(now, bpm, phraseChanged) : null
+    if (motif) {
+      // Carry value, velocity and acceleration through phrase revisions and
+      // track changes. Two beats (bounded in wall time) let the body finish
+      // a gesture rather than restarting its transition at every lyric line.
+      const travel = bpm > 0 ? clamp(120 / bpm, 1, 1.6) : 1.3
+      for (const key of MOTIF_KEYS)
+        this.motifMotion[key].retarget(now, motif[key], travel)
       if (phraseStart !== undefined) this.lastPhraseStart = phraseStart
     }
     const roll = this.motifMotion.roll.sample(now)
@@ -272,16 +241,21 @@ export class SingingGrooveController {
       this.nodReleaseAt = Infinity
     }
     this.nod.sample(now)
-    if (active && energy > 0.08) {
-      this.planNod(
-        now,
-        bpm,
-        beatPosition,
-        confidence,
-        fresh && !!evidence?.onset,
-        signal?.audio?.pulse ?? 0,
-        quality,
-      )
+    const nod = active && energy > 0.08
+      ? this.choreographer.nod({
+          nowSeconds: now,
+          bpm,
+          position: beatPosition,
+          confidence,
+          onset: fresh && !!evidence?.onset,
+          pulse: signal?.audio?.pulse ?? 0,
+          quality,
+        })
+      : null
+    if (nod) {
+      this.nod.retarget(now, -nod.depth, nod.leadSeconds)
+      this.nodReleaseAt = now + nod.leadSeconds
+      this.nodRecovery = nod.recoverySeconds
     }
     const phrase = signal?.phrase
     let phraseTarget = 0
@@ -331,124 +305,6 @@ export class SingingGrooveController {
     this.output.eyeX = 0
     this.output.brow = 0
     return this.output
-  }
-
-  private planNod(
-    now: number,
-    bpm: number,
-    position: number,
-    confidence: number,
-    onset: boolean,
-    pulse: number,
-    quality?: Readonly<BehaviorQuality>,
-  ): void {
-    const sinceLastOnset = onset ? now - this.lastOnsetAt : Infinity
-    if (onset) this.lastOnsetAt = now
-    if (now - this.lastNodAt < MIN_SINGING_NOD_INTERVAL_SECONDS) return
-    const density = clamp(
-      (quality?.density ?? 0.7) * this.motif.nods,
-      0.15,
-      0.95,
-    )
-    let lead = NOD_ARRIVAL_SECONDS
-    let guessed = false
-    if (confidence >= 0.45 && bpm > 0) {
-      const proposed = singingNodBeatStride(bpm)
-      if (
-        proposed > this.stride ||
-        (60 * proposed) / bpm > MIN_SINGING_NOD_INTERVAL_SECONDS * 1.12
-      ) {
-        this.stride = proposed
-      }
-      // Look ahead to the chosen metrical beat, not merely the next beat:
-      // at fast tempi a single beat is shorter than a natural preparation.
-      const beat = Math.ceil(position / this.stride) * this.stride
-      const until = ((beat - position) * 60) / bpm
-      if (
-        until > 0.5 ||
-        until < NOD_ARRIVAL_FLOOR + 0.045 ||
-        beat % this.stride !== 0 ||
-        beat === this.lastNodBeat
-      ) {
-        return
-      }
-      this.lastNodBeat = beat
-      if (this.random() > density) return
-      // Commit once: subsequent beat corrections cannot retime this accent.
-      lead = Math.max(NOD_ARRIVAL_FLOOR, until - 0.045)
-    } else if (
-      !onset ||
-      pulse < 0.1 ||
-      sinceLastOnset < UNLOCKED_NOD_MIN_ONSET_GAP ||
-      this.random() > density * 0.7
-    ) {
-      return
-    } else {
-      guessed = true
-    }
-    this.lastNodAt = now
-    const power = clamp((quality?.power ?? 0.78) / 0.78, 0.6, 1.25)
-    if (guessed) lead *= GUESSED_NOD_ARRIVAL_SCALE
-    const depth =
-      (0.1 + Math.min(1, pulse) * 0.07) *
-      (0.8 + this.random() * 0.3) *
-      power *
-      (guessed ? GUESSED_NOD_DEPTH_SCALE : 1)
-    this.nod.retarget(now, -depth, lead)
-    this.nodReleaseAt = now + lead
-    this.nodRecovery =
-      (0.45 + this.random() * 0.26) *
-      clamp(1.15 - (quality?.rebound ?? 0.3) * 0.3, 0.75, 1.2)
-  }
-
-  private chooseMotif(now: number, bpm: number): void {
-    const choice = this.random()
-    const side = this.random() * 2 - 1
-    this.motif =
-      choice < 0.38
-        ? { roll: 0.82, yaw: 0.24, torso: 0.8, offset: side * 0.15, nods: 0.8 }
-        : choice < 0.65
-          ? {
-              roll: 0.52,
-              yaw: 0.45,
-              torso: 0.65,
-              offset: side * 0.4,
-              nods: 0.55,
-            }
-          : choice < 0.85
-            ? {
-                roll: 0.36,
-                yaw: 0.24,
-                torso: 0.9,
-                offset: side * 0.2,
-                nods: 1,
-              }
-            : {
-                roll: 0.16,
-                yaw: 0.12,
-                torso: 0.18,
-                offset: side * 0.85,
-                nods: 0.25,
-              }
-    // Carry value, velocity and acceleration through phrase revisions and
-    // track changes. Two beats (bounded in wall time) let the body finish
-    // a gesture rather than restarting its transition at every lyric line.
-    const travel = bpm > 0 ? clamp(120 / bpm, 1, 1.6) : 1.3
-    for (const key of MOTIF_KEYS)
-      this.motifMotion[key].retarget(now, this.motif[key], travel)
-    this.motifAt = now
-    this.nextMotifAt =
-      now +
-      (bpm > 0
-        ? (60 / bpm) * (this.random() < 0.6 ? 8 : 12)
-        : 3.5 + this.random() * 3)
-  }
-
-  private random(): number {
-    this.seed ^= this.seed << 13
-    this.seed ^= this.seed >>> 17
-    this.seed ^= this.seed << 5
-    return (this.seed >>> 0) / 4294967296
   }
 }
 

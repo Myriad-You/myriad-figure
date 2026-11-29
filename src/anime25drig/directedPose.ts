@@ -3,11 +3,11 @@ import type { BodyControl, BodyPose, FaceLife, FaceShift } from '@myriad-you/fig
 import type { MotionChannelPolicy } from '../motion/policy'
 import type { ResolvedScore } from '../motion/scoreTimeline'
 import type { PerformanceExpressionOffset } from './performanceExpressionShared'
-import type { PoseKey } from './poseArbitration'
+import type { PoseKey } from './poseGate'
 import { BODY_CONTROLS, faceLife, facePose, faceShift, sanitizeBodyPose } from '@myriad-you/figure-player/contract'
 import { ActingField, mappedControlValue } from './actingField'
 import { ARCS, carriesMomentum, shiftTiming } from './faceShift'
-import { POSE_KEY_DRIVER_FIELDS } from './poseArbitration'
+import { POSE_KEY_DRIVER_FIELDS } from './poseGate'
 import { STANDING_IDLE_ROLL_SHARE } from './standing'
 
 // Semantic goals are mapped only here, never interpreted as arbitrary drivers.

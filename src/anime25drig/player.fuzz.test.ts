@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { isLiveMeropeManifest } from '@myriad-you/figure-player/contract'
-import { legalManifest, mulberry32, mutate, mutateNumbers } from '../rig/rigFuzz.fixture'
-import { playManifest } from './playerHarness.fixture'
+import { mutate, mutateNumbers } from '../testing/fuzz.fixture'
+import { fixtureManifest } from '../testing/manifests.fixture'
+import { mulberry32 } from '../testing/random.fixture'
+import { playManifestWithDefaultDirection } from './defaultPlayerRun.fixture'
 
 /**
  * The other half of manifestValidation.fuzz: what validation lets through, the
@@ -20,7 +22,7 @@ const ARMED_EVERY = 10
 /** Swapping a package in builds it all a second time: one seed in this many does. */
 const SWAPPED_EVERY = 5
 
-const manifests = [await legalManifest('bust'), await legalManifest('fullBody')]
+const manifests = [fixtureManifest('bust'), fixtureManifest('fullBody')]
 const unarmed = manifests.map((manifest) => {
   const copy = structuredClone(manifest)
   copy.anime25dPlayback!.layers = copy.anime25dPlayback!.layers.filter((layer) => !layer.armVariant)
@@ -29,7 +31,7 @@ const unarmed = manifests.map((manifest) => {
 
 test('the same manifest draws the same, every time', async () => {
   for (const manifest of [manifests[1], unarmed[0]]) {
-    const [once, again] = [await playManifest(manifest), await playManifest(manifest)]
+    const [once, again] = [await playManifestWithDefaultDirection(manifest), await playManifestWithDefaultDirection(manifest)]
     assert.equal(once.nonFinite, null)
     assert.deepEqual(again, once)
   }
@@ -39,7 +41,7 @@ test(`a damaged manifest that validation lets through plays (${SEEDS} seeds)`, a
   // What each draws undamaged, swapped in and not.
   const plain = new Map<unknown, { drawn: number; swapped: number }>()
   for (const manifest of [...manifests, ...unarmed]) {
-    const [once, swapped] = [await playManifest(manifest, 4, false), await playManifest(manifest)]
+    const [once, swapped] = [await playManifestWithDefaultDirection(manifest, 4, false), await playManifestWithDefaultDirection(manifest)]
     assert.equal(swapped.nonFinite, null)
     plain.set(manifest, { drawn: once.drawn, swapped: swapped.drawn })
   }
@@ -58,7 +60,7 @@ test(`a damaged manifest that validation lets through plays (${SEEDS} seeds)`, a
     const mutations = seed % 4 ? mutateNumbers(damaged, random) : mutate(damaged, random)
     if (!isLiveMeropeManifest(manifest)) continue
     const where = `seed ${seed}: ${mutations.map(({ path, what }) => `${path.join('.').slice(0, 120)} ${what.slice(0, 80)}`).join('; ')}`
-    const run = await playManifest(manifest, 4, swap).catch((error: unknown) => {
+    const run = await playManifestWithDefaultDirection(manifest, 4, swap).catch((error: unknown) => {
       throw new Error(`${where}\n${String(error)}`, { cause: error })
     })
     assert.equal(run.nonFinite, null, where)
@@ -72,5 +74,5 @@ test('an eye and a mouth one pixel thick, as their art may be, play', async () =
   const { eyeL, eyeR, mouth } = manifest.anime25dPlayback!.anchors
   for (const box of [eyeL!, eyeR!, mouth]) box.y1 = box.y0
   assert.equal(isLiveMeropeManifest(manifest), true)
-  assert.equal((await playManifest(manifest)).nonFinite, null)
+  assert.equal((await playManifestWithDefaultDirection(manifest)).nonFinite, null)
 })

@@ -1,17 +1,16 @@
 import type { MeropeActivity, PerformanceCue, RigMotionStyle } from '@myriad-you/figure-player/contract'
-import type { BehaviorRealizerReport } from './behavior'
+import type { FigureChannel } from '../channel'
+import type { ListeningSource, RuntimeDirection, TouchSource } from '../figureDirection'
+import type { BehaviorRealizerReport, BehaviorSnapshot } from './behavior'
+import type { RigMotionCoordinator } from './coordinator'
 import type { MoodIntent, MotionFrame } from './intents'
 import type { MusicMotionSource, SingingFrame } from './musicSource'
-import { FigureChannel } from '../channel'
 import { AmbientMotionSource } from './ambientSource'
-import { RigMotionCoordinator } from './coordinator'
 import { HumanPerformanceRuntime } from './humanPerformanceRuntime'
-import { ListeningMotionSource } from './listeningSource'
 import { MoodMotionSource } from './moodSource'
 import { PerformanceMotionSource } from './performanceSource'
 import { RIG_STATE_CAPABILITY_LIMIT } from './rigStateSummary'
 import { SpeechMotionSource } from './speechSource'
-import { TouchMotionSource } from './touchSource'
 
 export type MotionFrameListener = (frame: MotionFrame) => void
 
@@ -44,8 +43,8 @@ export class MotionRuntime {
   readonly performance: PerformanceMotionSource
   readonly mood: MoodMotionSource
   readonly ambient: AmbientMotionSource
-  readonly touch: TouchMotionSource
-  readonly listening: ListeningMotionSource
+  readonly touch: TouchSource
+  readonly listening: ListeningSource
   private readonly humanPerformance = new HumanPerformanceRuntime()
   private readonly musicSource: MusicMotionSource | null
   private readonly listeners = new Set<MotionFrameListener>()
@@ -64,23 +63,26 @@ export class MotionRuntime {
 
   constructor(
     coordinator: RigMotionCoordinator,
-    musicSource: MusicMotionSource | null = null,
+    musicSource: MusicMotionSource | null,
     /** Where the page sends this figure performances, speech and her state. */
-    readonly channel: FigureChannel = new FigureChannel(),
+    readonly channel: FigureChannel,
+    /** Who decides what she does with them. */
+    direction: RuntimeDirection,
   ) {
     this.coordinator = coordinator
-    this.touch = new TouchMotionSource(coordinator, () => this.emit())
-    this.listening = new ListeningMotionSource(() => this.emit(), currentNow, channel)
+    this.touch = direction.createTouchSource(coordinator, () => this.emit())
+    this.listening = direction.createListeningSource(() => this.emit(), currentNow, channel)
     this.musicSource = musicSource
-    this.speech = new SpeechMotionSource(
+    this.speech = this.createSpeechSource(
       coordinator,
+      direction,
       () => this.emit(),
       () => this.humanPerformance.snapshots(currentNow()),
-      undefined,
       channel,
     )
     this.performance = new PerformanceMotionSource(
       coordinator,
+      direction.createReactionPolicy(),
       (intent) => {
         const style = intent.directive?.motionStyle
         if (style && style !== this.motionStyle) {
@@ -103,8 +105,19 @@ export class MotionRuntime {
       this.touch.setAffect(intent.mood, intent.arousal, currentNow())
       if (bandChanged) this.performance.clearBearing()
       this.emit()
-    })
+    }, direction.standing)
     this.ambient = new AmbientMotionSource(coordinator)
+  }
+
+  /** Her speech source; a package that exports its own SpeechMotionSource builds that one here. */
+  protected createSpeechSource(
+    coordinator: RigMotionCoordinator,
+    direction: RuntimeDirection,
+    changed: () => void,
+    active: () => readonly BehaviorSnapshot[],
+    channel: FigureChannel,
+  ): SpeechMotionSource {
+    return new SpeechMotionSource(coordinator, direction.createCoSpeechDirector(), changed, active, undefined, channel)
   }
 
   retain(): () => void {
@@ -318,19 +331,6 @@ function hasSpeechIntent(
     intent.queuedText.length > 0 ||
     (intent.articulation && intent.articulation.amount > 0),
   )
-}
-
-export function createLiveMotionRuntime(
-  coordinator: RigMotionCoordinator,
-  musicSource: MusicMotionSource | null,
-  channel: FigureChannel,
-): MotionRuntime {
-  return new MotionRuntime(coordinator, musicSource, channel)
-}
-
-/** Its own coordinator, so a preview never takes the live figure's channels; it hears the channel it is given. */
-export function createPreviewMotionRuntime(channel?: FigureChannel): MotionRuntime {
-  return new MotionRuntime(new RigMotionCoordinator(channel?.trace), null, channel)
 }
 
 function currentNow(): number {

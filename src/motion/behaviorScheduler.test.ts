@@ -1,4 +1,4 @@
-import type { BehaviorPlan } from './behavior'
+import type { BehaviorPlan, ScheduledBehavior } from './behavior'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
@@ -233,7 +233,7 @@ test('keeps rhythmic and tracking behaviors open until an explicit interruption'
             relax: null,
             end: null,
           },
-          form: { family: kind, id: 'default' },
+          form: { family: kind, id: 'default' } as unknown as ScheduledBehavior['form'],
           intensity: 1,
         },
       ],

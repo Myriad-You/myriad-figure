@@ -1,3 +1,5 @@
+import type { PlayerDirection, ThinkingPicker, ThinkingShift } from '../figureDirection'
+
 export interface ThinkingMotionPose {
   angleX: number
   angleY: number
@@ -24,7 +26,13 @@ const ZERO_POSE: ThinkingMotionPose = {
   mouthScale: 0,
 }
 
+/**
+ * A thinking pose and the moves between: the picker says when it shifts and to
+ * what pose; this eases into it, eyes first, then the head, then the face, each
+ * over a time of its own.
+ */
 export class ThinkingMotionController {
+  private readonly picker: ThinkingPicker
   private readonly from: ThinkingMotionPose = { ...ZERO_POSE }
   private readonly to: ThinkingMotionPose = { ...ZERO_POSE }
   private readonly output: ThinkingMotionPose = { ...ZERO_POSE }
@@ -37,11 +45,11 @@ export class ThinkingMotionController {
   private faceDelay = 0.18
   private faceDuration = 0.62
   private nextShiftAt = Number.POSITIVE_INFINITY
-  private nextCheckAt = Number.POSITIVE_INFINITY
-  private checking = false
-  private hasThought = false
 
-  constructor(private readonly random: RandomSource = Math.random) {}
+  /** `random` is shared with the picker, which draws from it first for each shift. */
+  constructor(direction: Pick<PlayerDirection, 'createThinkingPicker'>, private readonly random: RandomSource = Math.random) {
+    this.picker = direction.createThinkingPicker(random)
+  }
 
   sample(
     timeSeconds: number,
@@ -52,18 +60,14 @@ export class ThinkingMotionController {
     if (!this.initialized) {
       this.initialized = true
       this.enabled = enabled
-      if (enabled) this.nextShiftAt = now + this.randomRange(0.18, 0.32)
-      if (enabled) this.nextCheckAt = now + this.randomRange(6, 10)
+      if (enabled) this.nextShiftAt = now + this.picker.start(now)
     }
 
     this.resolve(now)
     if (enabled !== this.enabled) {
       this.enabled = enabled
       if (enabled) {
-        this.nextShiftAt = now + this.randomRange(0.18, 0.32)
-        this.nextCheckAt = now + this.randomRange(6, 10)
-        this.checking = false
-        this.hasThought = false
+        this.nextShiftAt = now + this.picker.start(now)
       } else {
         this.beginTransition(now, ZERO_POSE, {
           eyeDuration: 0.24,
@@ -91,35 +95,8 @@ export class ThinkingMotionController {
     now: number,
     baseGaze: { gazeX: number; gazeY: number },
   ): void {
-    const returning = this.checking
-    this.checking = !returning && now >= this.nextCheckAt
-    if (returning) this.nextCheckAt = now + this.randomRange(6, 12)
-    const moveHead =
-      !this.hasThought || (!this.checking && this.randomUnit() < 0.25)
-    const moveFace =
-      !this.hasThought || (!this.checking && this.randomUnit() < 0.35)
-    const pursing = this.randomUnit() < 0.4
-    const target: ThinkingMotionPose = {
-      // Eyes may inspect another point; the head keeps its thoughtful lean.
-      // Do not mirror the head every time the gaze changes sides.
-      angleX: moveHead ? -this.randomRange(0.035, 0.065) : this.output.angleX,
-      angleY: moveHead ? this.randomRange(0.015, 0.05) : this.output.angleY,
-      angleZ: moveHead ? -this.randomRange(0.035, 0.065) : this.output.angleZ,
-      // A check-in cancels the authored gaze bias rather than merely zeroing
-      // this overlay (which would leave the character looking off-screen).
-      eyeX: this.checking ? -baseGaze.gazeX : -this.randomRange(0.16, 0.24),
-      eyeY: this.checking ? -baseGaze.gazeY : this.randomRange(-0.06, 0.04),
-      brow: moveFace ? this.randomRange(-0.025, 0.055) : this.output.brow,
-      mouthCY: moveFace ? this.randomRange(-0.025, 0.035) : this.output.mouthCY,
-      mouthCAng: moveFace
-        ? this.randomRange(-0.035, 0.035)
-        : this.output.mouthCAng,
-      mouthScale: !moveFace
-        ? this.output.mouthScale
-        : pursing
-          ? -this.randomRange(0.045, 0.075)
-          : this.randomRange(-0.01, 0.02),
-    }
+    const shift: ThinkingShift = this.picker.shift(now, this.output, baseGaze)
+    const { checkIn, pose: target } = shift
     const eyeDuration = this.randomRange(0.28, 0.38)
     const headDelay = this.randomRange(0.09, 0.15)
     const headDuration = this.randomRange(0.95, 1.25)
@@ -132,17 +109,12 @@ export class ThinkingMotionController {
       faceDelay,
       faceDuration,
     })
-    this.hasThought = true
     const settleEnd = Math.max(
       eyeDuration,
       headDelay + headDuration,
       faceDelay + faceDuration,
     )
-    this.nextShiftAt =
-      now +
-      (this.checking
-        ? eyeDuration + this.randomRange(0.6, 1.1)
-        : settleEnd + this.randomRange(1.8, 3.8))
+    this.nextShiftAt = now + ((checkIn ? eyeDuration : settleEnd) + this.picker.holdSeconds(shift))
   }
 
   private beginTransition(

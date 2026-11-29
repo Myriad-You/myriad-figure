@@ -1,4 +1,4 @@
-import type { SpeechViseme } from '../rig/articulation'
+import type { SpeechViseme } from './articulation'
 import {
   MAX_VISUAL_SPEECH_TEXT_UNITS,
   VISUAL_SPEECH_ARTICULATION_SCALE,

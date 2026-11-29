@@ -46,7 +46,7 @@ test('compiles only transient functions and monotonic time pegs', () => {
   assert.deepEqual(plan.metadata, { phase: 'delivery', moodRevision: 1 })
   assert.equal(
     plan.behaviors.some(
-      (behavior) => behavior.form.family === 'performance-baseline',
+      (behavior) => (behavior.form.family as string) === 'performance-baseline',
     ),
     false,
   )

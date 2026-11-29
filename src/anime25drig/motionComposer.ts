@@ -1,5 +1,6 @@
 import type { Anime25DClosedEyePresentation, Anime25DDriver, Anime25DIrisRebound, Anime25DMotionEnvelopeProfile, Anime25DPlayback } from '@myriad-you/figure-player'
 import type { Anime25DBlinkState, Anime25DIdleSwayOffset } from '@myriad-you/figure-player/internals'
+import type { PlayerDirection, PoseArbiter } from '../figureDirection'
 import type { MotionChannelPolicy } from '../motion/policy'
 import type { MusicMotionSignal } from '../singing/musicSignal'
 import type { AmbientPose } from './ambientMotion'
@@ -18,13 +19,8 @@ import { applyAnime25DComposedPose, applyAnime25DSpeechExtras, applyAnime25DStyl
 import { expressiveEyeOpenOffset } from './expressiveMotionEnvelope'
 import { monotonicControlTime } from './motionPrediction'
 import { PerformanceExpressionController } from './performanceExpression'
-import {
-  applyBehaviorMotionGate,
-  PoseGateController,
-  resolvePoseGate,
-} from './poseArbitration'
 import { zeroOccupancyOffset } from './poseCompositor'
-import { PoseOccupancyController } from './poseOccupancy'
+import { applyBehaviorMotionGate, PoseGateController, resolvePoseGate } from './poseGate'
 import { resolvePoseResponseScale } from './poseResponse'
 import {
   DIRECTED_BODY_BLOCK_LEVEL,
@@ -81,7 +77,7 @@ export class Anime25DMotionComposer {
   readonly behaviorMotion = new Anime25DBehaviorMotionController()
   readonly speechMotion = new AutoSpeechController()
   readonly speechExpression = new CoSpeechExpressionController()
-  readonly singingGroove = new SingingGrooveController()
+  readonly singingGroove: SingingGrooveController
   readonly motionEnvelopeResult = {
     clippedEnergy: 0,
     transferredEnergy: 0,
@@ -111,15 +107,15 @@ export class Anime25DMotionComposer {
     nextAtSeconds: 1.8,
   }
 
-  private readonly ambientMotion = new AmbientMotionController()
+  private readonly ambientMotion: AmbientMotionController
   /** A long look takes a blink with it. */
   private readonly gazeBlink = new GazeShiftBlink()
   private responseScale = 1
   private controlTime = 0
-  private readonly occupancy = new PoseOccupancyController()
+  private readonly arbiter: PoseArbiter
   private readonly poseGate = new PoseGateController()
-  private readonly randomAction = new RandomActionController()
-  private readonly thinkingMotion = new ThinkingMotionController()
+  private readonly randomAction: RandomActionController
+  private readonly thinkingMotion: ThinkingMotionController
   private readonly stylizedExpression = new StylizedExpressionMotionController()
   private readonly stylizedTargets: Anime25DStylizedTargets = {
     anger: 0,
@@ -154,7 +150,15 @@ export class Anime25DMotionComposer {
     private readonly current: Anime25DDriver,
     private readonly closedEyes: Anime25DClosedEyePresentation,
     private readonly irisRebound: Anime25DIrisRebound,
-  ) {}
+    /** Who decides her idle life, her glances, her thinking, her groove and which source has her pose. */
+    direction: PlayerDirection,
+  ) {
+    this.singingGroove = new SingingGrooveController(direction.createGrooveChoreographer())
+    this.arbiter = direction.createPoseArbiter()
+    this.randomAction = new RandomActionController(direction.createIdlePicker(Math.random))
+    this.ambientMotion = new AmbientMotionController(direction, Math.random)
+    this.thinkingMotion = new ThinkingMotionController(direction, Math.random)
+  }
 
   /** A standing figure's ambient pose: the torso a look recruits, and its head roll, take their idle shares. */
   private standingAmbient(ambient: Readonly<AmbientPose>): Readonly<AmbientPose> {
@@ -289,14 +293,6 @@ export class Anime25DMotionComposer {
       stylizedTargets.silly,
       stylizedTargets.lovestruck,
     )
-    const occupancy = this.occupancy.sample(dt, {
-      speaking,
-      singing,
-      thinking: target.thinking,
-      pointerDriven,
-      automation: target.idleSway,
-      sticker,
-    })
     const randomAction = this.randomAction.sample(
       t,
       target.idleSway,
@@ -319,12 +315,23 @@ export class Anime25DMotionComposer {
     const gate = this.poseGate.sample(
       dt,
       applyBehaviorMotionGate(
-        resolvePoseGate(input.policy, occupancy, {
-          performance: performanceMotionScale,
-          stylized: stylized.ambientScale,
-          randomAmbient: randomAction.ambientScale,
-          touch: this.performanceExpression.getTouchShare(),
-        }),
+        resolvePoseGate(
+          input.policy,
+          this.arbiter.occupancy(dt, {
+            speaking,
+            singing,
+            thinking: target.thinking,
+            pointerDriven,
+            automation: target.idleSway,
+            sticker,
+          }),
+          {
+            performance: performanceMotionScale,
+            stylized: stylized.ambientScale,
+            randomAmbient: randomAction.ambientScale,
+            touch: this.performanceExpression.getTouchShare(),
+          },
+        ),
         behaviorMotion,
       ),
     )

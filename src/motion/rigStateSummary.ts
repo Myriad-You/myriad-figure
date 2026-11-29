@@ -5,8 +5,8 @@ import type { BehaviorSnapshot } from './behavior'
 import type { MotionSourceId } from './channels'
 import type { MotionRuntime } from './runtime'
 import { FACE_PRESETS, BASELINE_EXPRESSIONS as PERFORMANCE_BASELINE_EXPRESSIONS, POSTURES as PERFORMANCE_POSTURES } from '@myriad-you/figure-player/contract'
-import { hasAnime25DCapability } from '../rig/anime25dCapabilities'
-import { ARM_VARIANT_GESTURES } from '../rig/armVariants'
+import { ARM_VARIANT_GESTURES } from '@myriad-you/figure-player/internals'
+import { hasAnime25DCapability } from '../anime25drig/anime25dCapabilities'
 import { MOTION_SOURCES } from './channels'
 
 const EXPRESSIONS: readonly PerformanceBaseline['expression'][] =

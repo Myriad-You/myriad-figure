@@ -1,6 +1,6 @@
 import type { FigureErrorCode as StageErrorCode } from '@myriad-you/figure-player'
 import { FigureError as StageError } from '@myriad-you/figure-player'
-import { formatTemplate } from './rig/formatTemplate'
+import { formatTemplate } from './formatTemplate'
 
 /**
  * Every code the player's errors carry, in English: one more there does not compile here until it has its words.
@@ -34,6 +34,7 @@ export const FIGURE_ERROR_TEXT = {
   psdPreviewFailed: 'Could not compose a PSD preview.',
   psdLayerCountInvalid: 'The PSD must have 1–64 visible pixel layers.',
   psdSpecInvalid: 'The PSD must be a 256–4096px 8-bit RGB document.',
+  rigToolsAbsent: 'This build of the figure has no rig tools; {tool} is not available.',
 } as const
 
 export type FigureErrorCode = keyof typeof FIGURE_ERROR_TEXT

@@ -5,15 +5,7 @@ import { IDENTITY_DRIVER } from '@myriad-you/figure-player'
 import { completeBehaviorQuality } from './behaviorMotion'
 import { intentExpressionPatch, PERFORMANCE_CUE_DEFINITIONS } from './performanceCueDefinitions'
 import { PerformanceExpressionController } from './performanceExpression'
-import {
-  authoredCueEnvelope,
-  baselineDriverPatch,
-  cueDurationMs,
-  idleSpeechDriverPatch,
-  performanceRestDriverPatch,
-  scheduleBodyCues,
-  scheduledBodyCueRemainingDurationMs,
-} from './performanceMotion'
+import { authoredCueEnvelope, baselineDriverPatch, cueDurationMs, performanceRestDriverPatch, scheduleBodyCues, scheduledBodyCueRemainingDurationMs } from './performanceMotion'
 
 test('keeps semantic face ownership out of the non-manual energy patch', () => {
   const patch = baselineDriverPatch({
@@ -157,16 +149,6 @@ test('restores performance pose without taking speech, face, or gaze ownership',
     ).idleSway,
     false,
   )
-})
-
-test('keeps active speech channels out of a full base refresh', () => {
-  assert.deepEqual(idleSpeechDriverPatch(70, true), {})
-  assert.deepEqual(idleSpeechDriverPatch(70, false), {
-    talking: false,
-    jaw: 0,
-    lipCurve: 0.07,
-    eyeSmile: 0.1125,
-  })
 })
 
 test('maps cue forms to bounded deterministic poses and durations', () => {

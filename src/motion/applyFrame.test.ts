@@ -3,15 +3,12 @@ import type { SpeechProsodyPlan } from '../speech/prosody'
 import type { RigBearing } from './bearing'
 import type { MotionFrame } from './intents'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { bearingDriverPatch } from '../anime25drig/performanceExpression'
 import { CoSpeechExpressionController } from '../anime25drig/speechExpression'
 import { musicSignalAt } from '../singing/musicSignal.test-support'
 import { applyMotionFrame, createMotionApplyState } from './applyFrame'
 import { RigMotionCoordinator } from './coordinator'
 import { compilePerformanceBehaviorPlan } from './performanceBehaviorPlan'
-import { MotionRuntime } from './runtime'
 
 function recordingRig() {
   const calls: string[] = []
@@ -294,40 +291,6 @@ test('a standing bearing is written even without a performance round', () => {
   assert.ok(host.calls.includes('bearing:true'))
 })
 
-test('every negative mood band reaches a visibly distinct Anime2.5D standing face', () => {
-  const runtime = new MotionRuntime(new RigMotionCoordinator())
-  const release = runtime.retain()
-  const host = recordingRig()
-  let applied: ReturnType<typeof bearingDriverPatch> | null = null
-  const rig = {
-    ...host.rig,
-    setBearing: (bearing: RigBearing | null) => {
-      applied = bearingDriverPatch(bearing)
-    },
-  }
-
-  runtime.mood.set(30, 'idle', 40)
-  applyMotionFrame(rig, runtime.frame(), createMotionApplyState())
-  assert.ok(applied)
-  assert.ok((applied.browTilt ?? 0) <= -0.6)
-  assert.ok((applied.lidL ?? 1) <= 0.75)
-  assert.ok((applied.lipCurve ?? 0) <= -0.5)
-
-  runtime.mood.set(5, 'idle', 40)
-  applyMotionFrame(rig, runtime.frame(), createMotionApplyState())
-  assert.ok((applied?.browTilt ?? 0) <= -0.85)
-  assert.ok((applied?.lidL ?? 1) <= 0.65)
-  assert.ok((applied?.lipCurve ?? 0) <= -0.8)
-
-  runtime.mood.set(30, 'idle', 70)
-  applyMotionFrame(rig, runtime.frame(), createMotionApplyState())
-  assert.ok((applied?.browLift ?? 0) <= -0.5)
-  assert.ok((applied?.browTilt ?? 0) >= 0.75)
-  assert.ok((applied?.lidL ?? 0) >= 0.9)
-  assert.ok((applied?.lipCurve ?? 0) <= -0.4)
-  release()
-})
-
 test('a music frame forwards track identity before the groove sample', () => {
   const coordinator = new RigMotionCoordinator()
   coordinator.claim('music', ['mouth', 'headBody'], { nowMs: 1 })
@@ -430,19 +393,19 @@ test('a rejected plan reports once instead of retrying every frame', () => {
   assert.equal(calls.filter((call) => call === 'play').length, 2)
 })
 
-test('the frame writer keeps exactly one behavior path', () => {
-  const source = readFileSync(
-    new URL('./applyFrame.ts', import.meta.url),
-    'utf8',
-  )
-  const behaviorWrites = Iterator.from(
-    source.matchAll(/rig\.playBehaviorPlan\(/g),
-  ).reduce((count) => count + 1, 0)
-  assert.equal(
-    behaviorWrites,
-    1,
-    `applyFrame plays ${behaviorWrites} behavior paths, expected 1`,
-  )
-  assert.match(source, /applyStanding\(rig, frame, state\)/)
-  assert.match(source, /applySignals\(rig, frame, state\)/)
+test('a frame with a performance and a bearing plays its behaviors once, after the standing write', () => {
+  const coordinator = new RigMotionCoordinator()
+  const { calls, rig } = recordingRig()
+  const behaviorPlan = compilePerformanceBehaviorPlan(directive, 0, 'plan-one')
+  const bearing: RigBearing = { expression: 'warm', posture: 'neutral', motionEnergy: 1, attention: 1, revision: 1 }
+  applyMotionFrame(rig, frame(coordinator, 0, {
+    bearing,
+    behaviorPlan,
+    behaviorRevision: 1,
+    performance: { directive, startedAtMs: 0, motionIntentId: 'm', behaviorPlan, behaviors: [] },
+    speech: { active: true, autoSpeech: true, energy: null, articulation: null, prosody: null, behaviorPlan: null, behaviors: [], queuedText: [] },
+  }), createMotionApplyState())
+  assert.equal(calls.filter(call => call === 'play').length, 1)
+  assert.ok(calls.includes('bearing:true'), calls.join(','))
+  assert.ok(calls.indexOf('bearing:true') < calls.indexOf('play'), 'the standing is written before the behaviors')
 })

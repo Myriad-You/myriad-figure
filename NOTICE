@@ -1,0 +1,61 @@
+Myriad figure
+Copyright (c) 2026 Myriad Contributors
+Licensed under the Apache License, Version 2.0; see LICENSE.
+
+Versions of this code published earlier under the GNU Affero General Public
+License v3.0 only (AGPL-3.0-only) stay available under that licence.
+
+This package builds on the third-party work below.
+
+--------------------------------------------------------------------------------
+Anime2.5DRig
+https://github.com/852wa/Anime2.5DRig
+MIT License, Copyright (c) 2026 hakoniwa (full text below)
+
+Anime2.5DRig research fork by izumix77
+https://github.com/izumix77/Anime2.5DRig
+MIT License (the license of Anime2.5DRig, full text below)
+Revision 1644759cd451ab82065e2bf57b21fe806e2be334
+
+The code that follows these two projects (layer binding, deformation and fade,
+the eye masks and iris rebound, the head-shell, hair-line and torso
+projections) is in the dependency @myriad-you/figure-player, which names the
+files it follows in its own NOTICE. This package drives that runtime. The
+driver parameters it writes each frame are the player's, which grew out of
+Anime2.5DRig's runtime parameters (20 of its 80 keep Anime2.5DRig's names:
+bangs, bust, arm, iris, eye and mouth shape and easing, hair physics); the
+poses it composes use Anime2.5DRig's angleX/angleY/angleZ, eyeX/eyeY, brow and
+mouth names; and its test manifests (src/testing/manifests.fixture.ts) carry
+Anime2.5DRig's name, licence and copyright in the credit block every playback
+package carries. The rest (the performance runtime, the default direction, the
+entries and the tests) is this package's own.
+
+--------------------------------------------------------------------------------
+The dependencies listed in package.json (@myriad-you/figure-player, ag-psd,
+fast-png, jpeg-js, pinyin-pro and the development tools) are not included in
+this package; each is installed from its own release under its own licence.
+
+--------------------------------------------------------------------------------
+Anime2.5DRig license text:
+
+MIT License
+
+Copyright (c) 2026 hakoniwa
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
