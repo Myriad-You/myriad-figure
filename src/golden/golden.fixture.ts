@@ -22,11 +22,11 @@ export function goldenTests(names: readonly string[], { hashes, build, manifest,
       const record = recordOf(result)
       if (process.env.GOLDEN_OUT) {
         fs.mkdirSync(process.env.GOLDEN_OUT, { recursive: true })
-        fs.writeFileSync(`${process.env.GOLDEN_OUT}/${label.replaceAll(' ', '-')}${name}.json`, `${JSON.stringify(record, null, 2)}\n`)
+        fs.writeFileSync(`${process.env.GOLDEN_OUT}/${label.replaceAll(' ', '-')}${name}.json`, recordText(record))
       }
       if (process.env.GOLDEN_UPDATE === '1') {
         fs.mkdirSync(hashes, { recursive: true })
-        fs.writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`)
+        fs.writeFileSync(file, recordText(record))
         return
       }
       const recorded = JSON.parse(fs.readFileSync(file, 'utf8')) as GoldenRecord
@@ -37,4 +37,13 @@ export function goldenTests(names: readonly string[], { hashes, build, manifest,
 
 function recordOf(result: GoldenResult): GoldenRecord {
   return { frames: result.frames, final: result.final, trajectory: result.trajectory, observed: result.observed }
+}
+
+/** A record as JSON, each checkpoint on a line of its own. */
+function recordText(record: GoldenRecord): string {
+  const text = JSON.stringify({ ...record, trajectory: [] }, null, 2)
+  // Spaced as the lint's JSON style wants it; the checkpoints hold no strings with braces, commas or colons.
+  const line = (point: unknown) => JSON.stringify(point).replaceAll('{"', '{ "').replaceAll('}', ' }').replaceAll(',', ', ').replaceAll('":', '": ')
+  const checkpoints = record.trajectory.map(point => `    ${line(point)}`).join(',\n')
+  return `${text.replace('"trajectory": []', `"trajectory": [\n${checkpoints}\n  ]`)}\n`
 }

@@ -17,6 +17,10 @@
     "./performance": "./src/public/performance.ts",
     "./rig": "./src/public/rig.ts",
     "./rig/node": "./src/public/rigNode.ts",
+    "./shared/anime25drig": "./src/public/shared/anime25drig.ts",
+    "./shared/motion": "./src/public/shared/motion.ts",
+    "./shared/speech": "./src/public/shared/speech.ts",
+    "./shared/testing": "./src/public/shared/testing.ts",
     "./singing": "./src/public/singing.ts",
     "./speech": "./src/public/speech.ts",
     "./testing": "./src/public/testing.ts",
@@ -34,7 +38,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@myriad-you/figure-player": "github:Myriad-You/myriad-figure-player#ad860ca397ad29b22730eaa82fb9824f670558a9",
+    "@myriad-you/figure-player": "0.1.0",
     "ag-psd": "^31.0.3",
     "fast-png": "8.0.0",
     "jpeg-js": "0.4.4",

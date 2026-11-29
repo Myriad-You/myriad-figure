@@ -34,6 +34,15 @@ type MotionApplyState = ReturnType<typeof createMotionApplyState>
  * stood in for, so the same scenario gives the same numbers every time. What it records, as hashes over time:
  * the driver the player draws from, every float handed to the GPU, every write the runtime makes to the rig port
  * (what she was directed to do), the trace, and the state summary the page reports to the server.
+ *
+ * The driver's values and the numbers written to the rig are compared on a grid of 1e-6, so that a machine that
+ * rounds the last bits differently (an arm64 and an x64 one do) gives the same hashes. Two limits remain: a number
+ * above about 9e9 (2^53 / 1e6, such as an epoch-millisecond timestamp in a rig write) is already coarser than the
+ * grid, so the grid does nothing for it and a last-bit difference there still shows; and the GPU stream is hashed as
+ * the float32 values the GPU is given, which two machines can round to neighbouring float32s when a value lies on
+ * the boundary between them. When a scenario fails, the message names the first checkpoint the driver parts at, the
+ * fields that differ there (recorded and run, on the grid, and the run's value before rounding) and the rig writes
+ * of the second before the first checkpoint the rig writes part at.
  */
 
 /** The frame rate the page's animation loop runs at, and the scenario clock's step. */
@@ -56,13 +65,27 @@ export interface GoldenHashes {
   summary: string
 }
 
+/** A checkpoint of a run: when, its hashes so far, and the driver there on the grid. */
+export interface GoldenCheckpoint {
+  atMs: number
+  frame: number
+  driver: string
+  port: string
+  values: Record<string, number>
+}
+
 export interface GoldenResult {
   scenario: string
   frames: number
   /** The hashes at the end. */
   final: GoldenHashes
-  /** The driver and port hashes at each checkpoint, so where two runs part is seen. */
-  trajectory: { atMs: number; driver: string; port: string }[]
+  /**
+   * The driver and port hashes at each checkpoint, so where two runs part is seen, and the driver there on the
+   * grid it is hashed on (`values`), so which fields part is seen.
+   */
+  trajectory: GoldenCheckpoint[]
+  /** For a failure's message, not recorded: at each checkpoint, the driver before rounding and the rig writes since the last. */
+  detail: { raw: Record<string, number>; writes: string[] }[]
   /** How often each thing counted happened: the stage's own steps, and what the build's `observe` names. */
   observed: Record<string, number>
 }
@@ -180,10 +203,11 @@ export async function runGoldenScenario(manifest: MeropeRigManifest, scenario: G
   const restoreDom = installFakeDom()
   const clock = new FakeClock()
   const restoreClock = clock.install(!scenario.withoutRandomUuid)
-  const hashes = { driver: new Fnv(), gpu: new Fnv(), port: new Fnv(), trace: new Fnv(), summary: new Fnv() }
+  const hashes = { driver: new Fnv(), gpu: new Fnv(), port: new Fnv(true), trace: new Fnv(), summary: new Fnv() }
   const observed: Record<string, number> = {}
   let traced = 0
   const trajectory: GoldenResult['trajectory'] = []
+  const detail: GoldenResult['detail'] = []
   const run: PlayerRun = { nonFinite: null, drawn: 0x811C9DC5 }
   const trace: FigureTrace = {
     mark: (span, extra) => { traced += 1; hashes.trace.text(`mark:${span}:${stable(extra ?? {})}`) },
@@ -247,7 +271,9 @@ export async function runGoldenScenario(manifest: MeropeRigManifest, scenario: G
       if (at >= nextCheckpoint) {
         nextCheckpoint += CHECKPOINT_MS
         hashes.summary.text(stable(captureRigStateSummary(runtime)))
-        trajectory.push({ atMs: Math.round(at), driver: hashes.driver.hex(), port: hashes.port.hex() })
+        const current = player.getCurrent()
+        trajectory.push({ atMs: Math.round(at), frame: frames, driver: hashes.driver.hex(), port: hashes.port.hex(), values: driverOnGrid(current) })
+        detail.push({ raw: driverNumbers(current), writes: hashes.port.drain() })
       }
     }
     if (run.nonFinite) throw new Error(`${scenario.name}: ${run.nonFinite}`)
@@ -259,6 +285,7 @@ export async function runGoldenScenario(manifest: MeropeRigManifest, scenario: G
       frames,
       final: { driver: hashes.driver.hex(), gpu: hashes.gpu.hex(), port: hashes.port.hex(), ...(traced ? { trace: hashes.trace.hex() } : {}), summary: hashes.summary.hex() },
       trajectory,
+      detail,
       observed: Object.fromEntries(Object.entries(observed).toSorted()),
     }
   } finally {
@@ -589,10 +616,35 @@ async function settle(): Promise<void> {
 /** How finely the driver's values, and the numbers written to the rig port, are told apart in their hashes: steps of 1e-6. */
 const DRIVER_GRID = 1e6
 
-/** FNV-1a over 32-bit words. */
+/** A driver value as the hash takes it: its step on the grid (+0 for −0); a non-finite one as it is. */
+function gridStep(value: number): number {
+  return Number.isFinite(value) ? Math.round(value * DRIVER_GRID) + 0 : value
+}
+
+/** The driver's numeric fields, before rounding. */
+function driverNumbers(driver: object): Record<string, number> {
+  return Object.fromEntries(Object.entries(driver).filter((entry): entry is [string, number] => typeof entry[1] === 'number'))
+}
+
+/** The driver's numeric fields on the grid (a non-finite one as null, as JSON writes it). */
+function driverOnGrid(driver: object): Record<string, number> {
+  return Object.fromEntries(Object.entries(driverNumbers(driver)).map(([key, value]) => [key, gridStep(value)]))
+}
+
+/** FNV-1a over 32-bit words; one made to `keep` also keeps the texts it took since the last `drain()`. */
 class Fnv {
   private state = 0x811C9DC5
   private readonly bits = new DataView(new ArrayBuffer(8))
+  private taken: string[] = []
+
+  constructor(private readonly keep = false) {}
+
+  /** The texts taken since the last drain. */
+  drain(): string[] {
+    const taken = this.taken
+    this.taken = []
+    return taken
+  }
 
   number(value: number): void {
     this.bits.setFloat64(0, value)
@@ -601,6 +653,7 @@ class Fnv {
   }
 
   text(value: string): void {
+    if (this.keep) this.taken.push(value)
     for (let i = 0; i < value.length; i += 1) this.word(value.charCodeAt(i))
     this.word(0xFFFF_FFFF)
   }
@@ -613,7 +666,7 @@ class Fnv {
   driver(driver: object): void {
     for (const [key, value] of Object.entries(driver)) {
       this.text(key)
-      if (typeof value === 'number') this.number(Number.isFinite(value) ? Math.round(value * DRIVER_GRID) + 0 : value)
+      if (typeof value === 'number') this.number(gridStep(value))
       else this.text(String(value))
     }
   }
@@ -649,7 +702,8 @@ function stable(value: unknown, number: (value: number) => number = value => val
 export interface GoldenRecord {
   frames: number
   final: GoldenHashes
-  trajectory: GoldenResult['trajectory']
+  /** A record written before checkpoints kept their frame and driver values has only the hashes. */
+  trajectory: (Pick<GoldenCheckpoint, 'atMs' | 'driver' | 'port'> & Partial<Pick<GoldenCheckpoint, 'frame' | 'values'>>)[]
   observed: GoldenResult['observed']
 }
 
@@ -659,9 +713,38 @@ export function goldenDivergence(record: GoldenRecord, result: GoldenResult): st
   const parts = [...keys].filter(key => record.final[key] !== result.final[key])
   if (JSON.stringify(record.observed) !== JSON.stringify(result.observed)) parts.push('observed' as keyof GoldenHashes)
   if (parts.length === 0 && record.frames === result.frames) return null
-  const firstDriver = result.trajectory.find((point, index) => point.driver !== record.trajectory[index]?.driver)
-  const firstPort = result.trajectory.find((point, index) => point.port !== record.trajectory[index]?.port)
-  return `${result.scenario}: ${parts.join(', ') || 'frames'} differ`
+  const driverAt = result.trajectory.findIndex((point, index) => point.driver !== record.trajectory[index]?.driver)
+  const portAt = result.trajectory.findIndex((point, index) => point.port !== record.trajectory[index]?.port)
+  const firstDriver = result.trajectory[driverAt]
+  const firstPort = result.trajectory[portAt]
+  const lines = [`${result.scenario}: ${parts.join(', ') || 'frames'} differ`
     + `; the driver from ${firstDriver ? `${firstDriver.atMs} ms` : 'the last second'}`
-    + `, the rig writes from ${firstPort ? `${firstPort.atMs} ms` : firstDriver ? 'never' : 'the last second'}`
+    + `, the rig writes from ${firstPort ? `${firstPort.atMs} ms` : firstDriver ? 'never' : 'the last second'}`]
+  if (firstDriver) lines.push(...driverParting(record.trajectory[driverAt], firstDriver, result.detail[driverAt]))
+  if (firstPort) {
+    const writes = result.detail[portAt]?.writes ?? []
+    lines.push(`  the rig writes of the second up to frame ${firstPort.frame} (${firstPort.atMs} ms), as this run made them (only their hash is recorded)${writes.length ? ':' : ': none'}`)
+    lines.push(...writes.slice(0, DIVERGENCE_LINES).map(write => `    ${write.length > 200 ? `${write.slice(0, 200)}…` : write}`))
+    if (writes.length > DIVERGENCE_LINES) lines.push(`    … and ${writes.length - DIVERGENCE_LINES} more`)
+  }
+  return lines.join('\n')
+}
+
+/** How many fields or writes a failure's message lists. */
+const DIVERGENCE_LINES = 8
+
+/** The driver fields that differ at the checkpoint where the driver hashes first part. */
+function driverParting(recorded: GoldenRecord['trajectory'][number] | undefined, run: GoldenResult['trajectory'][number], detail: GoldenResult['detail'][number] | undefined): string[] {
+  const at = `at frame ${run.frame} (${run.atMs} ms)`
+  const values = recorded?.values
+  if (!values) return [`  ${at}: the record has no driver values to compare (recorded before they were kept)`]
+  const fields = [...new Set([...Object.keys(values), ...Object.keys(run.values)])]
+    .filter(field => values[field] !== run.values[field])
+  if (fields.length === 0) return [`  ${at}: every driver field agrees there; the driver parted in a frame of the second before and came back`]
+  const lines = fields.slice(0, DIVERGENCE_LINES).map((field) => {
+    const raw = detail?.raw[field]
+    return `  ${at}: ${field} recorded ${values[field] ?? 'absent'}, run ${run.values[field] ?? 'absent'} (steps of 1e-6; before rounding ${raw ?? 'absent'})`
+  })
+  if (fields.length > DIVERGENCE_LINES) lines.push(`  … and ${fields.length - DIVERGENCE_LINES} more fields`)
+  return lines
 }
