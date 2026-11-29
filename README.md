@@ -10,7 +10,7 @@ Myriad 的 2.5D 形象的机制：在浏览器里演一套 rig 的运行时。�
 - **运行时**（`anime25drig/`、`motion/`、`singing/`、`speech/`、`interaction/`、`events/`、`performance/`）把行为、说话、唱歌、导演的姿势和触摸合成为每帧的驱动参数，交给舞台。它要决定「做什么、什么时候做」的地方，都只经 `src/figureDirection.ts` 的接口 `FigureDirection` 问一个方向。
 - **通道、错误、记录**：页面为它演的那个形象建一个 `FigureChannel`，表演、说话、状态、对方在打字都派发在这条通道上；报错是带错误码和参数的 `FigureError`，消息是英文兜底，页面按错误码换成自己的话。
 
-外面只经 `package.json` 的 `exports` 取：`.`、`anime25drig`、`motion`、`events`、`speech`、`singing`、`interaction`、`performance`、`rig`、`rig/node`、`workbench`、`direction`、`internals`、`testing`、`testing/node`。
+外面只经 `package.json` 的 `exports` 取：`.`、`anime25drig`、`motion`、`events`、`speech`、`singing`、`interaction`、`performance`、`rig`、`rig/node`、`workbench`、`direction`、`internals`、`testing`、`testing/node`。`shared/anime25drig`、`shared/motion`、`shared/speech`、`shared/testing` 是对应入口里不带方向的那部分：只有机制自己的名字，不含接好 `DEFAULT_DIRECTION` 的类和工厂，给自己带方向搭形象的包用。
 
 ## 默认方向
 
