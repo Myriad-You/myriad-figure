@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { compileTextVisemes } from './textVisemes'
-import { alignVisemeTimeline, alignVisemeTimelineToAudio, audioVoicing, textTimeOnAudio, visemeAmount, visemeAt } from './visemeTimeline'
+import { alignVisemeTimeline, alignVisemeTimelineToAudio, articulationOnAudio, audioVoicing, textTimeOnAudio, visemeAmount, visemeAt } from './visemeTimeline'
 
 test('stretches the compiled shapes onto the audio that says them', async () => {
   const cues = await compileTextVisemes('你好世界', 'zh-CN')
@@ -139,4 +139,47 @@ test('a place in the text is said where the voice says it: commas in the audio p
   assert.ok(Math.abs(place(7) - 1.8) < 1e-9, 'between, by share of the characters')
   assert.ok(Math.abs(place(10) - 2.1) < 1e-9, 'the last with the voice')
   assert.equal(textTimeOnAudio('你好', null), null)
+})
+
+test('the text shapes the mouth, with the vowel\'s own opening; silence closes it', () => {
+  const spans = [
+    { viseme: 'open' as const, endsAt: 0.2, emphasis: false },
+    { viseme: 'round' as const, endsAt: 0.4, emphasis: false, openness: 0.7 },
+  ]
+  const rounding = articulationOnAudio(spans, 0.3, 0.5)
+  assert.equal(rounding.viseme, 'round')
+  assert.equal(rounding.openness, 0.7)
+  const opening = articulationOnAudio(spans, 0.1, 0.5)
+  assert.equal(opening.viseme, 'open')
+  assert.equal(opening.openness, undefined)
+  assert.deepEqual(articulationOnAudio(spans, 0.3, 0.01), { energy: 0.01, viseme: 'rest', amount: 0 })
+})
+
+test('without a text, loudness opens and closes the mouth but gives it no shape', () => {
+  for (const energy of [0.1, 0.2, 0.35, 0.6, 0.9]) {
+    assert.equal(articulationOnAudio([], 0.1, energy).viseme, 'open')
+    assert.equal(articulationOnAudio([], 0.1, energy).amount, energy)
+  }
+  assert.equal(articulationOnAudio([], 0.1, 0.02).viseme, 'rest')
+})
+
+test('past the last span the last shape holds; before the first, or on audio that is not a number, it stays sound', () => {
+  const spans = [{ viseme: 'round' as const, endsAt: 0.2, emphasis: false }]
+  assert.equal(articulationOnAudio(spans, 0.5, 0.4).viseme, 'round')
+  assert.equal(articulationOnAudio(spans, -0.05, 0.4).viseme, 'open')
+  for (const loudness of [Number.NaN, Number.POSITIVE_INFINITY, -1]) {
+    assert.deepEqual(articulationOnAudio(spans, 0.1, loudness), { energy: 0, viseme: 'rest', amount: 0 })
+    assert.deepEqual(articulationOnAudio([], 0.1, loudness), { energy: 0, viseme: 'rest', amount: 0 })
+  }
+  assert.equal(articulationOnAudio([], 0.1, 3).amount, 1)
+})
+
+test('a vowel\'s opening carries from the text into the spans', async () => {
+  const cues = [
+    { viseme: 'round' as const, duration: 0.1, emphasis: false, openness: 0.6 },
+    { viseme: 'open' as const, duration: 0.1, emphasis: false },
+  ]
+  const spans = alignVisemeTimeline(cues, 1)
+  assert.equal(spans[0]!.openness, 0.6)
+  assert.equal('openness' in spans[1]!, false)
 })

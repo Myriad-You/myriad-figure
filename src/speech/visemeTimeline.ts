@@ -1,4 +1,4 @@
-import type { SpeechViseme } from './articulation'
+import type { SpeechArticulation, SpeechViseme } from './articulation'
 import type { TextVisemeCue } from './textVisemes'
 import { visualSpeechPauseSeconds } from './textTiming'
 
@@ -7,6 +7,32 @@ export interface VisemeSpan {
   viseme: SpeechViseme
   endsAt: number
   emphasis: boolean
+  /** The text's opening for this vowel against its shape's usual one (TextVisemeCue). Default 1. */
+  openness?: number
+}
+
+/**
+ * The mouth `seconds` into audio laid out as `spans`, at loudness `energy`:
+ * loudness opens it, the text gives its shape and how far that vowel opens.
+ * Without a text to go by, loudness only opens and closes it: loudness is not
+ * a mouth shape (a loud syllable is not a wide one).
+ */
+export function articulationOnAudio(
+  spans: readonly VisemeSpan[],
+  seconds: number,
+  loudness: number,
+): SpeechArticulation {
+  // Audio that is not a number is heard as silence.
+  const energy = Number.isFinite(loudness) ? Math.max(0, Math.min(1, loudness)) : 0
+  if (energy < VISEME_SILENCE_ENERGY) return { energy, viseme: 'rest', amount: 0 }
+  const span = visemeAt(spans, seconds)
+  if (!span) return { energy, viseme: 'open', amount: energy }
+  return {
+    energy,
+    viseme: span.viseme,
+    amount: visemeAmount(energy, span.emphasis),
+    ...(span.openness !== undefined ? { openness: span.openness } : {}),
+  }
 }
 
 export const VISEME_SILENCE_ENERGY = 0.06
@@ -29,7 +55,7 @@ export function alignVisemeTimeline(
   for (const cue of cues) {
     if (!Number.isFinite(cue.duration) || cue.duration <= 0) continue
     cursor += cue.duration * scale
-    spans.push({ viseme: cue.viseme, endsAt: cursor, emphasis: cue.emphasis })
+    spans.push(spanOf(cue, cursor))
   }
   return spans
 }
@@ -140,9 +166,15 @@ export function alignVisemeTimelineToAudio(
   let cursor = 0
   for (const cue of kept) {
     cursor += cue.duration
-    spans.push({ viseme: cue.viseme, endsAt: place(cursor), emphasis: cue.emphasis })
+    spans.push(spanOf(cue, place(cursor)))
   }
   return spans
+}
+
+function spanOf(cue: TextVisemeCue, endsAt: number): VisemeSpan {
+  const span: VisemeSpan = { viseme: cue.viseme, endsAt, emphasis: cue.emphasis }
+  if (cue.openness !== undefined && cue.openness !== 1) span.openness = cue.openness
+  return span
 }
 
 /** Pairs of (text, audio) pause indices, in order, as close in place as can be. */

@@ -38,8 +38,11 @@ export function speechArticulationDriverPatch(
           : articulation.viseme === 'narrow'
             ? 0.34
             : 0.78
+  // A u opens less than an o, an i less than an e (the text's own openness).
+  const vowel = articulation.openness
+  const opening = vowel !== undefined && Number.isFinite(vowel) ? Math.max(0, Math.min(1.2, vowel)) : 1
   return {
-    jaw: openness * amount,
+    jaw: openness * amount * opening,
     mouthWide: articulation.viseme === 'wide' ? amount : 0,
     mouthRound: articulation.viseme === 'round' ? amount : 0,
     mouthNarrow: articulation.viseme === 'narrow' ? amount : 0,
