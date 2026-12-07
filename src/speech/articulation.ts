@@ -5,4 +5,9 @@ export interface SpeechArticulation {
   energy: number | null
   viseme: SpeechViseme
   amount: number
+  /**
+   * How far this vowel opens against its shape's usual opening (a u is a
+   * smaller round than an o, an i a flatter spread than an e). Default 1.
+   */
+  openness?: number
 }

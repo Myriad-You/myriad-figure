@@ -239,3 +239,17 @@ test('sustained speech shifts weight smoothly instead of holding a frozen torso'
   assert.ok(maximumRoll > 0.02)
   assert.ok(maximumRoll - minimumRoll > 0.07)
 })
+
+test('a laughing line smiles; other tones leave the smile alone', () => {
+  const mix = { hesitate: 0, tease: 0, 'check-in': 0, question: 0, contrast: 0, laugh: 0, laughPulse: 0 }
+  const laughing = new CoSpeechExpressionController()
+  laughing.sample(0, true, null, 0, 0, 0, undefined, { ...mix, laugh: 1 })
+  assert.ok(laughing.smile > 0.4 && laughing.smile <= 1, `${laughing.smile}`)
+  // The laugh's pulse does not make the smile tremble.
+  const pulsing = new CoSpeechExpressionController()
+  pulsing.sample(0, true, null, 0, 0, 0, undefined, { ...mix, laugh: 1, laughPulse: 1 })
+  assert.equal(pulsing.smile, laughing.smile)
+  const asking = new CoSpeechExpressionController()
+  asking.sample(0, true, null, 0, 0, 0, undefined, { ...mix, question: 1 })
+  assert.equal(asking.smile, 0)
+})

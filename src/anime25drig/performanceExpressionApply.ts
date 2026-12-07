@@ -234,8 +234,9 @@ export function writeBaselineOffset(
       irisScale: -0.1,
     },
     steady: {},
-    // Warmth shows in the eyes as much as the mouth.
-    warm: { brow: 0.12, mouthForm: 0.15, irisScale: 0.015, eyeSmile: 0.3 },
+    // Warmth shows in the eyes as much as the mouth: a smile you can see,
+    // still gentler than withdrawn's downturn.
+    warm: { brow: 0.12, mouthForm: 0.3, irisScale: 0.015, eyeSmile: 0.3 },
   }
   Object.assign(output, patches[baseline.expression])
   const posture: Record<

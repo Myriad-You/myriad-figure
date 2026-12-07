@@ -36,6 +36,8 @@ export interface CoSpeechExpressionOffset {
 }
 
 const RELEASE_RATE = 6.2
+/** A laughing line smiles this much, held steady through the laugh. */
+const LAUGH_SMILE = 0.55
 
 export class CoSpeechExpressionController {
   private readonly output: CoSpeechExpressionOffset = {
@@ -59,6 +61,12 @@ export class CoSpeechExpressionController {
   }
 
   private readonly rendered: CoSpeechExpressionOffset = { ...this.output }
+
+  /**
+   * The smile a laugh puts on her face as she says it (0..1): the eyes and the
+   * corners of the mouth, which the mouth's shapes for her words leave free.
+   */
+  smile = 0
 
   private previousEnergy = 0
   private accentStartedAt = Number.NEGATIVE_INFINITY
@@ -261,6 +269,9 @@ export class CoSpeechExpressionController {
     const checkIn = gesture?.['check-in'] ?? 0
     const generic =
       1 - Math.min(1, question + contrast + laugh + hesitate + tease + checkIn)
+    // The laugh's pulse shakes the head and body; the face holds its smile
+    // steady rather than trembling with it.
+    this.smile = Math.min(1, laugh * LAUGH_SMILE)
     // Do not put these normalized shares into the generic smoothing history
     this.rendered.brow =
       this.output.brow * generic +

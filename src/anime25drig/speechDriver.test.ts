@@ -116,3 +116,10 @@ test('speech, singing and musical rest preserve the current negative bearing', (
   )
   assert.equal(driver.lipCurve, 0.3)
 })
+
+test('a vowel that opens less (u against o) opens the jaw less, keeping its shape', () => {
+  const o = speechArticulationDriverPatch({ energy: 0.6, viseme: 'round', amount: 0.6 })
+  const u = speechArticulationDriverPatch({ energy: 0.6, viseme: 'round', amount: 0.6, openness: 0.6 })
+  assert.ok(u.jaw < o.jaw && Math.abs(u.jaw - o.jaw * 0.6) < 1e-9)
+  assert.equal(u.mouthRound, o.mouthRound)
+})

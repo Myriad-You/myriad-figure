@@ -369,7 +369,12 @@ export class Anime25DMotionComposer {
     gatedSpeechExpression.eyeOpen += expressiveEyeOpenOffset(
       gatedSpeechExpression,
     )
-    applyAnime25DSpeechExtras(tgt, speech, gatedSpeechExpression)
+    applyAnime25DSpeechExtras(
+      tgt,
+      speech,
+      gatedSpeechExpression,
+      this.speechExpression.smile * gate.coSpeech.expression,
+    )
     applyAnime25DStickerMouthShare(
       tgt,
       smoothAnime25DUnit(stylizedTargets.silly) * this.stickerMouthShare,
