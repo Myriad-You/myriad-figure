@@ -102,7 +102,7 @@ export class Anime25DPlayer {
 
   /**
    * The last outfit keeps drawing until the next one is ready, and stays exactly as it was if the next one fails
-   * (Anime25DStage.replaceLivePackage).
+   * (Anime25DStage.replaceLivePackage). A swap that a later one or dispose() supersedes rejects with an AbortError.
    */
   replaceLivePackage(
     playback: Anime25DPlaybackDocument,
@@ -112,6 +112,7 @@ export class Anime25DPlayer {
     return this.stage.replaceLivePackage(playback, rigManifest, atlasUrl)
   }
 
+  /** Rejects with an AbortError when a later load or dispose() supersedes it. */
   loadAtlas(url: string): Promise<void> {
     return this.stage.loadAtlas(url)
   }
