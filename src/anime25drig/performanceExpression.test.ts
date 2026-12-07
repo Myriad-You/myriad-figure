@@ -57,7 +57,7 @@ test('maps semantic baselines and cues to legible expression offsets', () => {
   const silly = intentExpressionOffset('silly', 1)
   const lovestruck = intentExpressionOffset('lovestruck', 1)
 
-  assert.ok(warm.mouthForm > 0 && warm.mouthForm <= 0.16)
+  assert.ok(warm.mouthForm >= 0.25 && warm.mouthForm <= 0.32)
   assert.ok(withdrawn.eyeOpen <= -0.35 && withdrawn.eyeOpen >= -0.45)
   assert.ok(Math.abs(delight.mouthForm) <= 0.26)
   assert.ok(Math.abs(delight.angleY) > 0.16)

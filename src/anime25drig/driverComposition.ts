@@ -345,6 +345,7 @@ export function applyAnime25DSpeechExtras(
   target: Anime25DDriver,
   speech: Readonly<AutoSpeechPose>,
   expression: Readonly<Pick<CoSpeechExpressionOffset, 'eyeOpen'>>,
+  smile = 0,
 ): void {
   if (
     speech.mouthOpen > 0 ||
@@ -361,7 +362,22 @@ export function applyAnime25DSpeechExtras(
   }
   target.lidL = mixEyeOpen(target.lidL, expression.eyeOpen)
   target.lidR = mixEyeOpen(target.lidR, expression.eyeOpen)
+  // A laugh in her words smiles in her eyes and the corners of her mouth; the
+  // words keep the mouth's opening and shape.
+  if (smile > 0) {
+    target.eyeSmile = Math.max(target.eyeSmile, smile * LAUGH_EYE_SMILE)
+    // From a low or crying mouth a laugh lifts the corners by as much (a wry
+    // smile), rather than snapping a sad mouth into a happy one.
+    const lift = smile * LAUGH_LIP_CURVE
+    target.lipCurve =
+      target.lipCurve >= 0
+        ? Math.max(target.lipCurve, lift)
+        : Math.min(lift, target.lipCurve + lift)
+  }
 }
+
+const LAUGH_EYE_SMILE = 0.65
+const LAUGH_LIP_CURVE = 0.6
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.max(minimum, Math.min(maximum, value))

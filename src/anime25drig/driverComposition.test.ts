@@ -2,7 +2,7 @@ import type { Anime25DDriver } from '@myriad-you/figure-player'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { IDENTITY_DRIVER } from '@myriad-you/figure-player'
-import { applyAnime25DComposedPose, applyAnime25DStylizedExpression, resolveAnime25DStylizedTargets } from './driverComposition'
+import { applyAnime25DComposedPose, applyAnime25DSpeechExtras, applyAnime25DStylizedExpression, resolveAnime25DStylizedTargets } from './driverComposition'
 import { intentExpressionOffset, mixBoundedExpressionChannel } from './performanceExpression'
 import { zeroOccupancyOffset } from './poseCompositor'
 import { StylizedExpressionMotionController } from './stylizedExpressionMotion'
@@ -362,4 +362,30 @@ test('stylized target resolution reuses output and keeps special-eye blocking', 
         0,
       ) * blocker,
   })
+})
+
+test('a laugh in her words smiles in her eyes and mouth corners, leaving the words their mouth', () => {
+  const speech = { mouthOpen: 0.5, mouthWide: 0.4, mouthRound: 0, mouthNarrow: 0, mouthSeal: 0 } as never
+  const plain: Anime25DDriver = { ...IDENTITY_DRIVER }
+  applyAnime25DSpeechExtras(plain, speech, { eyeOpen: 0 })
+  const laughing: Anime25DDriver = { ...IDENTITY_DRIVER }
+  // A laughing line's smile (0.55): a visible but modest smile in eyes and mouth.
+  applyAnime25DSpeechExtras(laughing, speech, { eyeOpen: 0 }, 0.55)
+  assert.equal(plain.eyeSmile, 0)
+  assert.equal(plain.lipCurve, 0)
+  assert.ok(laughing.eyeSmile > 0.3 && laughing.eyeSmile < 0.4, `${laughing.eyeSmile}`)
+  assert.ok(laughing.lipCurve > 0.3 && laughing.lipCurve < 0.36, `${laughing.lipCurve}`)
+  assert.equal(laughing.jaw, plain.jaw)
+  assert.equal(laughing.mouthWide, plain.mouthWide)
+  // A smile already larger stays.
+  const beaming: Anime25DDriver = { ...IDENTITY_DRIVER, lipCurve: 0.9 }
+  applyAnime25DSpeechExtras(beaming, speech, { eyeOpen: 0 }, 1)
+  assert.equal(beaming.lipCurve, 0.9)
+  // A low mouth is lifted by as much, not snapped into a smile; nor past it.
+  const low: Anime25DDriver = { ...IDENTITY_DRIVER, lipCurve: -0.82 }
+  applyAnime25DSpeechExtras(low, speech, { eyeOpen: 0 }, 0.55)
+  assert.ok(Math.abs(low.lipCurve - (-0.82 + laughing.lipCurve)) < 1e-9, `${low.lipCurve}`)
+  const slight: Anime25DDriver = { ...IDENTITY_DRIVER, lipCurve: -0.01 }
+  applyAnime25DSpeechExtras(slight, speech, { eyeOpen: 0 }, 0.55)
+  assert.ok(slight.lipCurve < laughing.lipCurve && slight.lipCurve > laughing.lipCurve - 0.02)
 })
