@@ -38,7 +38,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@myriad-you/figure-player": "0.1.0",
+    "@myriad-you/figure-player": "0.2.0",
     "ag-psd": "^31.0.3",
     "fast-png": "8.0.0",
     "jpeg-js": "0.4.4",

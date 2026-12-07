@@ -2,7 +2,7 @@
   "frames": 1080,
   "final": {
     "driver": "d6809dc0",
-    "gpu": "56574b0a",
+    "gpu": "8c150cbe",
     "port": "f8d0bca5",
     "trace": "8714a8de",
     "summary": "ad9db393"
