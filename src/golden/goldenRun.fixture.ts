@@ -38,9 +38,9 @@ type MotionApplyState = ReturnType<typeof createMotionApplyState>
  * The driver's values and the numbers written to the rig are compared on a grid of 1e-6, so that a machine that
  * rounds the last bits differently (an arm64 and an x64 one do) gives the same hashes. Two limits remain: a number
  * above about 9e9 (2^53 / 1e6, such as an epoch-millisecond timestamp in a rig write) is already coarser than the
- * grid, so the grid does nothing for it and a last-bit difference there still shows; and the GPU stream is hashed as
- * the float32 values the GPU is given, which two machines can round to neighbouring float32s when a value lies on
- * the boundary between them. When a scenario fails, the message names the first checkpoint the driver parts at, the
+ * grid, so the grid does nothing for it and a last-bit difference there still shows; and the GPU stream, hashed on a
+ * coarser grid of its own (gpuKey in playerHarness.fixture.ts) because two machines can round a value on the boundary
+ * to neighbouring float32s, still parts in the rare case that a value lies on that grid's boundary too. When a scenario fails, the message names the first checkpoint the driver parts at, the
  * fields that differ there (recorded and run, on the grid, and the run's value before rounding) and the rig writes
  * of the second before the first checkpoint the rig writes part at.
  */
