@@ -28,8 +28,7 @@ function fakeGl(run: PlayerRun, canvas: unknown): unknown {
     for (const value of values) {
       if (typeof value === 'number') {
         if (!Number.isFinite(value)) run.nonFinite ??= `${name}[${index}] = ${value}`
-        bits.setFloat32(0, value)
-        run.drawn = Math.imul(run.drawn ^ bits.getUint32(0), 0x01000193) >>> 0
+        run.drawn = Math.imul(run.drawn ^ gpuKey(value, bits), 0x01000193) >>> 0
       }
       index += 1
     }
@@ -65,6 +64,20 @@ function fakeGl(run: PlayerRun, canvas: unknown): unknown {
       return methods.get(name)
     },
   })
+}
+
+/**
+ * A float as the GPU hash takes it: the float32 the GPU is given, below 1/64 in size on a grid of 1e-6, from 1/64 up
+ * with 14 bits of its mantissa (to about 6e-5 of itself, 0.02 of a pixel at 300). Two machines that round the last
+ * bits differently (an arm64 and an x64 one) can hand the GPU neighbouring float32s for a value on the boundary
+ * between them; at any size those two now share a key but for about one time in 500, while any change a page could
+ * show still changes the hash.
+ */
+function gpuKey(value: number, bits: DataView): number {
+  bits.setFloat32(0, value)
+  const single = bits.getFloat32(0)
+  if (Number.isFinite(single) && Math.abs(single) < 1 / 64) return Math.round(single * 1e6)
+  return ((bits.getUint32(0) + 0x100) & ~0x1FF) >>> 0
 }
 
 /** A canvas past a browser's own size limits fails there; here it says so. */
