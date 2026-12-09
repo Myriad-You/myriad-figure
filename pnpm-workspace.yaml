@@ -2,7 +2,7 @@
 # member of frontend/'s workspace and frontend/pnpm-workspace.yaml applies.
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
-  - '@myriad-you/figure-player@0.4.0'
+  - '@myriad-you/figure-player@0.4.1'
 
 trustPolicy: no-downgrade
 shellEmulator: true
