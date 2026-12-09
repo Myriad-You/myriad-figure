@@ -9,7 +9,7 @@ import type { Anime25DStylizedTargets, IdleSwayPose } from './driverComposition'
 import type { RandomActionFrame } from './randomAction'
 import type { StylizedExpressionMotion } from './stylizedExpressionMotion'
 import { IDENTITY_DRIVER } from '@myriad-you/figure-player'
-import { applyAnime25DCryMouth, applyAnime25DStickerMouthShare, bodyKeyShare, GazeShiftBlink, headRidesBody, idleSwayOffset, isStandingFigure, PoseResponseController, prepareAnime25DWorkingTarget, projectAnime25DMotionEnvelope, smoothAnime25DUnit, STANDING_HEAD_ROLL, STANDING_IDLE_SHARE, standingWeightShift, stepAnime25DBlink, stepAnime25DDriverResponse } from '@myriad-you/figure-player/internals'
+import { applyAnime25DCryMouth, applyAnime25DStickerMouthShare, blinkInterval, bodyKeyShare, GazeShiftBlink, headRidesBody, idleSwayOffset, isStandingFigure, PoseResponseController, prepareAnime25DWorkingTarget, projectAnime25DMotionEnvelope, smoothAnime25DUnit, STANDING_HEAD_ROLL, STANDING_IDLE_SHARE, standingWeightShift, stepAnime25DBlink, stepAnime25DDriverResponse } from '@myriad-you/figure-player/internals'
 import { allowsPointerGaze } from '../motion/policy'
 import { SingingGrooveController } from '../singing/singingGroove'
 import { AmbientMotionController } from './ambientMotion'
@@ -102,6 +102,8 @@ export class Anime25DMotionComposer {
   private readonly directedAuthorityResponse = new PoseResponseController()
   private unblinkedEyeOpenL = 1
   private unblinkedEyeOpenR = 1
+  /** Her eyes as shown before any blink, for how far off the next blink is (only lidL, lidR and eyeWide are read). */
+  private readonly blinkEyes: Anime25DDriver = { ...IDENTITY_DRIVER }
   private readonly blinkState: Anime25DBlinkState = {
     activeSeconds: -1,
     nextAtSeconds: 1.8,
@@ -196,10 +198,17 @@ export class Anime25DMotionComposer {
     return this.directedAuthority[BODY_CONTROL_DRIVERS[control]]
   }
 
-  /** Blink soon, then resume the natural rhythm. */
+  /**
+   * Blink soon, then resume the natural rhythm: the next one as far off as the
+   * natural blinks in step() put it (later when the eyes shown are drowsy or
+   * wide, judged before any blink), one draw as before.
+   */
   blinkNow(time: number): void {
+    this.blinkEyes.lidL = this.unblinkedEyeOpenL
+    this.blinkEyes.lidR = this.unblinkedEyeOpenR
+    this.blinkEyes.eyeWide = this.current.eyeWide
     this.blinkState.activeSeconds = 0
-    this.blinkState.nextAtSeconds = time + 1.6 + Math.random() * 3.8
+    this.blinkState.nextAtSeconds = time + blinkInterval(Math.random(), this.blinkEyes)
   }
 
   step(dt: number, input: MotionComposerInput): void {
