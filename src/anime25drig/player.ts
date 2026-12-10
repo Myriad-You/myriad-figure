@@ -1,4 +1,4 @@
-import type { Anime25DArmAim, Anime25DArmSide, Anime25DDriver, Anime25DDriving, Anime25DInspection, Anime25DMotionEnvelopeProfile, Anime25DPlaybackDocument, Anime25DPose, Anime25DDebugSnapshot as StageDebugSnapshot, VisibleTouchHit } from '@myriad-you/figure-player'
+import type { Anime25DArmAim, Anime25DArmSide, Anime25DDriver, Anime25DDriving, Anime25DInspection, Anime25DMotionEnvelopeProfile, Anime25DPlaybackDocument, Anime25DPose, FigureLight, ResolvedFigureLight, Anime25DDebugSnapshot as StageDebugSnapshot, VisibleTouchHit } from '@myriad-you/figure-player'
 import type { MeropeRigManifest, PerformanceBaseline } from '@myriad-you/figure-player/contract'
 
 import type { PoseCorrection, PoseCorrectionStageSource } from '@myriad-you/figure-player/workbench'
@@ -125,6 +125,39 @@ export class Anime25DPlayer {
   /** Workbench-only: what correction picking reads of the live frame; null once disposed. */
   poseStage(): PoseCorrectionStageSource | null {
     return this.stage.poseStage()
+  }
+
+  /**
+   * Lights her (the render layer's docs/light.md): a key light across her, a rim on her outline toward the light, a
+   * faint glow, a grade and an atmosphere behind her, each only as asked; null is none, as it is until asked. Eased
+   * toward over about a second as she ticks; `immediate` takes it at once. Which light, and when, is the caller's.
+   */
+  setLight(light: FigureLight | null, options?: { immediate?: boolean }): void {
+    this.stage.setLight(light, options)
+  }
+
+  /**
+   * The light drawn now, as eased toward what setLight asked: every value in range, every default filled in. The
+   * stage's own, changed in place as the light eases: copy it to keep it.
+   */
+  light(): Readonly<ResolvedFigureLight> {
+    return this.stage.light()
+  }
+
+  /**
+   * The live package's light atlas (the render layer's docs/light.md §7), or null for none: with it a key light shades
+   * her by her surface and her parts cast shadows on one another. A package swapped in starts without one.
+   */
+  setLightAtlas(source: HTMLImageElement | ImageBitmap | null): void {
+    this.stage.setLightAtlas(source)
+  }
+
+  /**
+   * setLightAtlas from a URL, for the package live when it is called: call it once that package is in. Dropped if
+   * another package or light atlas is asked for before it arrives.
+   */
+  loadLightAtlas(url: string): Promise<void> {
+    return this.stage.loadLightAtlas(url)
   }
 
   hitTestTouch(clientX: number, clientY: number): VisibleTouchHit | null {
