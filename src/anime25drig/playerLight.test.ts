@@ -40,7 +40,27 @@ test('a player is unlit until asked, and draws a light it is asked for', async (
   assert.notEqual(lit.run.drawn, unlit.run.drawn)
 })
 
-test('a light put out at once draws as none at all', async () => {
+/** Half a second drawn, then `then` and the GPU's record started afresh, then another half second: what that gave it. */
+async function afterHalf(first: (player: Anime25DPlayer) => void, then: (player: Anime25DPlayer) => void): Promise<PlayerRun> {
+  const restore = installFakeDom()
+  const drawn: PlayerRun = { nonFinite: null, drawn: 0x811C9DC5 }
+  const player = new Anime25DPlayer(fakeCanvas(drawn) as unknown as HTMLCanvasElement, manifest.anime25dPlayback!, manifest)
+  try {
+    await player.loadAtlas(manifest.textures[0]!.url)
+    player.resize(300, 400, 1)
+    first(player)
+    for (let frame = 0; frame < 30; frame += 1) player.tick(1 / 60)
+    then(player)
+    drawn.drawn = 0x811C9DC5
+    for (let frame = 0; frame < 30; frame += 1) player.tick(1 / 60)
+    return drawn
+  } finally {
+    player.dispose()
+    restore()
+  }
+}
+
+test('a light put out at once draws as none at all, before its first frame or after it has drawn', async () => {
   const unlit = await run(() => {})
   const putOut = await run((player) => {
     player.setLight(FIGURE_LIGHT_PRESETS.backlight, { immediate: true })
@@ -48,6 +68,11 @@ test('a light put out at once draws as none at all', async () => {
   })
   assert.equal(putOut.rim, 0)
   assert.equal(putOut.run.drawn, unlit.run.drawn)
+  const never = await afterHalf(() => {}, () => {})
+  const lit = await afterHalf(player => player.setLight(FIGURE_LIGHT_PRESETS.backlight, { immediate: true }), () => {})
+  const litThenOut = await afterHalf(player => player.setLight(FIGURE_LIGHT_PRESETS.backlight, { immediate: true }), player => player.setLight(null, { immediate: true }))
+  assert.notEqual(lit.drawn, never.drawn)
+  assert.equal(litThenOut.drawn, never.drawn)
 })
 
 test('a light asked for without immediate is eased toward', async () => {

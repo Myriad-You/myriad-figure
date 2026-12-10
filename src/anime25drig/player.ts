@@ -136,7 +136,10 @@ export class Anime25DPlayer {
     this.stage.setLight(light, options)
   }
 
-  /** The light drawn now, as eased toward what setLight asked: every value in range, every default filled in. */
+  /**
+   * The light drawn now, as eased toward what setLight asked: every value in range, every default filled in. The
+   * stage's own, changed in place as the light eases: copy it to keep it.
+   */
   light(): Readonly<ResolvedFigureLight> {
     return this.stage.light()
   }
