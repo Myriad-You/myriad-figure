@@ -34,7 +34,7 @@ test('a subclass of FigureError matches only its own instances', () => {
   assert.equal(new StageError('anime25dWebglFailed') instanceof NarrowError, false)
 })
 
-const PARAMS = { field: 'shellProfile', version: 9, read: '7, 8' }
+const PARAMS = { field: 'shellProfile', version: 10, read: '7, 8, 9' }
 
 test('every code the player throws is a figure code, with words of its own that fill in its params', () => {
   for (const code of Object.keys(STAGE_ERROR_TEXT) as Array<keyof typeof STAGE_ERROR_TEXT>) {
@@ -61,7 +61,7 @@ test('the player\'s refusals of a package or a pose arrive as FigureErrors with 
     return null
   }
   const cases: Array<[unknown, string, string]> = [
-    [caught(() => readAnime25DPlayback({ version: 9 } as never)), 'anime25dPlaybackVersion', 'This figure package is of version 9; this player reads versions 7, 8.'],
+    [caught(() => readAnime25DPlayback({ version: 10 } as never)), 'anime25dPlaybackVersion', 'This figure package is of version 10; this player reads versions 7, 8, 9.'],
     [caught(() => readAnime25DPlayback({ version: 7, engine: 7 } as never)), 'anime25dPlaybackInvalid', 'This figure package is malformed at engine.'],
     [caught(() => poseFromJSON('{"version":3}')), 'anime25dPoseVersion', 'This pose is of version 3; this player reads versions 1, 2.'],
   ]
