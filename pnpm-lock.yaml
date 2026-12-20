@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@myriad-you/figure-player':
-        specifier: 0.5.0
-        version: 0.5.0
+        specifier: 0.5.1
+        version: 0.5.1
       ag-psd:
         specifier: ^31.0.3
         version: 31.0.3
@@ -588,8 +588,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@myriad-you/figure-player@0.5.0':
-    resolution: {integrity: sha512-k5y1aRWoG8bEZ0gqvVZQWQvA9AyuCl7Xmtza9JpprRv/qZ24hoGG+Etf9m2LOU2DMlqrn4mmWeJt3zuZmhisog==}
+  '@myriad-you/figure-player@0.5.1':
+    resolution: {integrity: sha512-vD/vUvRKsubN+bPUUKd1vvoitDWC4QGZirlQk1hyebyM6ho1GpLJrRLDT9cChiukUaZXCpBZu2X2ult24iphLQ==}
 
   '@ota-meshi/ast-token-store@0.3.0':
     resolution: {integrity: sha512-XRO0zi2NIUKq2lUk3T1ecFSld1fMWRKE6naRFGkgkdeosx7IslyUKNv5Dcb5PJTja9tHJoFu0v/7yEpAkrkrTg==}
@@ -2445,7 +2445,7 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@myriad-you/figure-player@0.5.0': {}
+  '@myriad-you/figure-player@0.5.1': {}
 
   '@ota-meshi/ast-token-store@0.3.0': {}
 
