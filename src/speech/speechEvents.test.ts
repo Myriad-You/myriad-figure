@@ -138,3 +138,22 @@ test('bounds future prosody anchors before they enter the motion runtime', () =>
     },
   )
 })
+
+test('a vowel keeps its own opening on the way to the rig', () => {
+  const said = (openness: unknown) => {
+    const event = meropeSpeechEventDetail({
+      messageId: 'm1',
+      utteranceId: 'u1',
+      source: 'reply',
+      phase: 'articulation',
+      articulation: { energy: 0.6, viseme: 'round', amount: 0.5, openness },
+    })
+    assert.equal(event?.phase, 'articulation')
+    return event?.phase === 'articulation' ? event.articulation : null
+  }
+  assert.deepEqual(said(0.7), { energy: 0.6, viseme: 'round', amount: 0.5, openness: 0.7 })
+  assert.equal(said(9)?.openness, 1.2)
+  for (const openness of [undefined, null, Number.NaN, '0.7']) {
+    assert.deepEqual(said(openness), { energy: 0.6, viseme: 'round', amount: 0.5 })
+  }
+})
