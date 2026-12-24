@@ -146,8 +146,11 @@ test('a comma has its silence before a small tsu does, and only a small tsu betw
     return (seconds: number) => visemeAt(spans, seconds)?.viseme
   }
   // One silence for both: it is the comma's.
-  assert.equal((await lay('ちょっと、まって', 'ja-JP', 1.6, [[0.5, 0.7]]))(0.6), 'rest')
-  // At the end, or against a comma, it takes none from inside.
+  assert.equal((await lay('ちょっと、まって', 'ja-JP', 1.6, [[0.4, 0.6]]))(0.5), 'rest')
+  // At the start or the end, or against a comma, it takes none from inside.
+  assert.notEqual((await lay('っていうか', 'ja-JP', 1.2, [[0.3, 0.45]]))(0.28), 'closed')
+  assert.notEqual((await lay('っっていうか', 'ja-JP', 1.6, [[0.6, 0.75]]))(0.58), 'closed')
+  assert.notEqual((await lay('うん、って言った', 'ja-JP', 1.8, [[0.4, 0.6], [0.95, 1.1]]))(0.9), 'closed')
   assert.notEqual((await lay('ばかなのっ', 'ja-JP', 1, [[0.6, 0.73]]))(0.78), 'closed')
   assert.notEqual((await lay('うるさいっ、もう', 'ja-JP', 1.8, [[0.6, 0.72], [1, 1.3]]))(0.75), 'rest')
   // Two are one silence.

@@ -147,13 +147,16 @@ export function alignVisemeTimelineToAudio(
   for (const [i, cue] of kept.entries()) {
     const end = at + cue.duration
     if (cue.viseme === 'rest' && cue.duration >= TEXT_PAUSE_SECONDS) textPauses.push([at, end])
-    // っっ is one silence. One with no sound after it is not between two: it is the voice's end, or part of a pause.
-    if (cue.stop && kept[i - 1]?.stop) textStops.at(-1)![1] = end
-    else if (cue.stop) textStops.push([at, end])
-    else if (cue.viseme === 'rest' && kept[i - 1]?.stop) textStops.pop()
+    // っっ is one silence. One without a sound on either side is not between two: the voice starts or ends there, or pauses.
+    if (cue.stop && !kept[i - 1]?.stop) {
+      let last = i
+      let stopEnd = end
+      while (kept[last + 1]?.stop) stopEnd += kept[last += 1]!.duration
+      const sounds = [kept[i - 1], kept[last + 1]].every((beside) => beside && beside.viseme !== 'rest')
+      if (sounds) textStops.push([at, stopEnd])
+    }
     at = end
   }
-  if (kept.at(-1)?.stop) textStops.pop()
   const whole: Anchor[] = [[0, voicing.voiceStart], [nominal, Math.min(audioDurationSeconds, voicing.voiceEnd)]]
   const anchors = anchorPauses(anchorPauses(whole, textPauses, voicing.pauses), textStops, voicing.pauses)
   const place = (time: number): number => {
