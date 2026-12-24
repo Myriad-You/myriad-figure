@@ -57,6 +57,7 @@ export function singingArticulation(input: {
     energy: energy ?? voiced,
     viseme: cue.viseme,
     amount,
+    ...(cue.openness !== undefined ? { openness: cue.openness } : {}),
   }
 }
 

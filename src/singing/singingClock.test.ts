@@ -73,3 +73,10 @@ test('hums from energy only when there is no lyric timeline', () => {
   })
   assert.equal(belt.viseme, 'open')
 })
+
+test('a sung vowel keeps its own opening', () => {
+  const sing = (cue: Parameters<typeof singingArticulation>[0]['cue']) =>
+    singingArticulation({ cue, energy: 0.5, humming: false })
+  assert.equal(sing({ ...cues[2], openness: 0.65 }).openness, 0.65)
+  assert.equal('openness' in sing(cues[2]), false)
+})

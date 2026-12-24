@@ -14,6 +14,8 @@ export interface TextVisemeCue {
    * smaller round than an o, an i a flatter spread than an e. Default 1.
    */
   openness?: number
+  /** A consonant beside a vowel, or a っ: however long a note is held, this is not what holds it. */
+  consonant?: true
 }
 
 /** A u against an o, an i against an e. */
@@ -24,6 +26,26 @@ const HAN_RUN = /\p{Script=Han}+/gu
 const HAN_CHAR = /\p{Script=Han}/u
 const JAPANESE_CHAR = /[\p{Script=Hiragana}\p{Script=Katakana}ー]/u
 const LATIN_RUN = /[a-z]+(?:['’][a-z]+)*/gi
+
+interface Mouth {
+  viseme: SpeechViseme
+  openness: number
+}
+
+const NARROW: Mouth = { viseme: 'narrow', openness: 1 }
+const KANA_I: Mouth = { viseme: 'wide', openness: CLOSE_SPREAD }
+const KANA_U: Mouth = { viseme: 'round', openness: CLOSE_ROUND }
+/** The kana of each vowel, small ones included. A katakana reads as its hiragana. */
+const KANA_ROWS: ReadonlyArray<readonly [Mouth, string]> = [
+  [{ viseme: 'open', openness: 1 }, 'あかがさざただなはばぱまやらわぁゃゎゕゖ'],
+  [KANA_I, 'いきぎしじちぢにひびぴみりゐぃ'],
+  [KANA_U, 'うくぐすずつづぬふぶぷむゆるゔぅゅ'],
+  [{ viseme: 'wide', openness: 1 }, 'えけげせぜてでねへべぺめれゑぇ'],
+  [{ viseme: 'round', openness: 1 }, 'おこごそぞとどのほぼぽもよろをぉょ'],
+]
+const KANA_VOWELS = new Map(KANA_ROWS.flatMap(([mouth, row]) => Array.from(row, (kana) => [kana, mouth] as const)))
+const KANA_LABIAL = /[ばびぶべぼぱぴぷぺぽまみむめもゔ]/u
+const KANA_SMALL = /[ぁぃぅぇぉゃゅょゎ]/u
 
 /** Converts streamed display text to a compact visual-only speech timeline. */
 export async function compileTextVisemes(
@@ -88,12 +110,12 @@ function compileHan(
     if (!syllable) continue
     const initial = syllable.match(/^(?:[csz]h|[b-df-hj-np-tw-z])/)?.[0]
     if (initial && /^[bpm]$/.test(initial)) {
-      push(output, 'closed', 0.05, false)
+      pushConsonant(output, 'closed', 0.05)
     } else if (initial === 'w') {
       // A w glides in from a u.
-      push(output, 'round', 0.06, false, CLOSE_ROUND)
+      pushConsonant(output, 'round', 0.06, CLOSE_ROUND)
     } else if (initial) {
-      push(output, 'narrow', 0.05, false)
+      pushConsonant(output, 'narrow', 0.05)
     }
     const final = syllable.slice(initial?.length || 0) || syllable
     const apical = final === 'i' && /^(?:[csz]h|[crsz])$/.test(initial || '')
@@ -144,9 +166,7 @@ function compileSymbols(
       JAPANESE_CHAR.test(symbol) ||
       (language.startsWith('ja') && /[\p{Script=Han}ヶヵ]/u.test(symbol))
     ) {
-      if (isJapaneseLabial(symbol)) push(output, 'closed', 0.04, false)
-      const cue = japaneseCue(symbol, index > 0 ? symbols[index - 1] : '')
-      if (cue) push(output, cue, 0.135, cue === 'open', japaneseOpenness(symbol, index > 0 ? symbols[index - 1] : ''))
+      compileJapanese(symbols, index, output)
       continue
     }
     const pause = visualSpeechPauseSeconds(symbol)
@@ -160,49 +180,59 @@ function compileSymbols(
   }
 }
 
-function japaneseCue(symbol: string, previous: string): SpeechViseme | null {
-  if (symbol === 'ー') return previous ? japaneseCue(previous, '') : 'narrow'
-  if (/[っッ]/u.test(symbol)) return 'closed'
-  if (
-    /[うおこごそぞとどのほぼぽもよろをぐすずつづぬふぶぷむゆるウオコゴソゾトドノホボポモヨロヲグスズツヅヌフブプムユル]/u.test(
-      symbol,
-    )
-  ) {
-    return 'round'
+/** One kana, or a kanji said in Japanese. */
+function compileJapanese(symbols: readonly string[], index: number, output: TextVisemeCue[]): void {
+  const kana = hiragana(symbols[index])
+  const next = hiragana(symbols[index + 1] ?? '')
+  if (kana === 'っ') {
+    pushConsonant(output, 'closed', 0.135)
+    return
   }
-  if (
-    /[いえきぎけげしじせぜちぢてでにねひびぴへべぺみめりれゐゑイエキギケゲシジセゼチヂテデニネヒビピヘベペミメリレヰヱ]/u.test(
-      symbol,
-    )
-  ) {
-    return 'wide'
+  if (kana === 'ん') {
+    // An n takes the place of what follows it: the lips meet before a b, p or m.
+    if (KANA_LABIAL.test(next)) push(output, 'closed', 0.135, false)
+    else push(output, 'narrow', 0.135, false)
+    return
   }
-  if (
-    /[あかがさざただなはばぱまやらわぁゃアカガサザタダナハバパマヤラワァャ]/u.test(
-      symbol,
-    )
-  ) {
-    return 'open'
+  if (KANA_LABIAL.test(kana)) pushConsonant(output, 'closed', 0.04)
+  if (givesWay(symbols[index], next)) {
+    // きょ is one beat, held in its o; ふぁ comes in from the rounding of its ふ.
+    if (/[うくぐふ]/u.test(kana)) pushConsonant(output, 'round', 0.04, CLOSE_ROUND)
+    else if (kana !== 'ゔ') pushConsonant(output, 'narrow', 0.04)
+    return
   }
-  if (/\p{Script=Han}/u.test(symbol)) {
+  const mouth = japaneseMouth(symbols, index)
+  if (mouth) push(output, mouth.viseme, 0.135, mouth.viseme === 'open', mouth.openness)
+}
+
+/** Whether a small kana after this one takes its vowel (きょ, ティ, トゥ) and does not just draw it out (ねぇ, ありがとぅ). */
+function givesWay(symbol: string, next: string): boolean {
+  const kana = hiragana(symbol)
+  if (!KANA_SMALL.test(next) || KANA_SMALL.test(kana)) return false
+  const vowel = KANA_VOWELS.get(kana)
+  if (vowel === KANA_VOWELS.get(next) && !/[ゃゅょゎ]/u.test(next)) return false
+  return vowel === KANA_I || vowel === KANA_U || /[てでテデトド]/u.test(symbol)
+}
+
+/** The mouth a Japanese symbol is held in, or null when it has none of its own. */
+function japaneseMouth(symbols: readonly string[], index: number): Mouth | null {
+  let at = index
+  while (at >= 0 && symbols[at] === 'ー') at -= 1
+  if (at < 0) return NARROW
+  const kana = hiragana(symbols[at])
+  if (kana === 'ん') return NARROW
+  if (kana === 'っ') return { viseme: 'closed', openness: 1 }
+  const vowel = KANA_VOWELS.get(kana)
+  if (vowel) return vowel
+  if (HAN_CHAR.test(kana)) {
     const options: SpeechViseme[] = ['narrow', 'open', 'wide', 'round']
-    return options[symbol.codePointAt(0)! % options.length]
+    return { viseme: options[kana.codePointAt(0)! % options.length], openness: 1 }
   }
   return null
 }
 
-/** う and い rows close more than お and え. */
-function japaneseOpenness(symbol: string, previous: string): number {
-  if (symbol === 'ー') return previous ? japaneseOpenness(previous, '') : 1
-  if (/[うくぐすずつづぬふぶぷむゆるウクグスズツヅヌフブプムユル]/u.test(symbol)) return CLOSE_ROUND
-  if (/[いきぎしじちぢにひびぴみりゐイキギシジチヂニヒビピミリヰ]/u.test(symbol)) return CLOSE_SPREAD
-  return 1
-}
-
-function isJapaneseLabial(symbol: string): boolean {
-  return /[まみむめもばびぶべぼぱぴぷぺぽマミムメモバビブベボパピプペポ]/u.test(
-    symbol,
-  )
+function hiragana(symbol: string): string {
+  return symbol >= 'ァ' && symbol <= 'ヶ' ? String.fromCodePoint(symbol.codePointAt(0)! - 0x60) : symbol
 }
 
 function compileLatinWord(word: string, output: TextVisemeCue[]): void {
@@ -213,13 +243,13 @@ function compileLatinWord(word: string, output: TextVisemeCue[]): void {
     const rest = lower.slice(index)
     const pair = rest.slice(0, 2)
     if (/^(?:th|sh|ch|zh)/.test(rest)) {
-      push(output, 'narrow', 0.055, false)
+      pushConsonant(output, 'narrow', 0.055)
       index += 2
     } else if (rest.startsWith('j')) {
-      push(output, 'narrow', 0.055, false)
+      pushConsonant(output, 'narrow', 0.055)
       index += 1
     } else if (/^[bmp]/.test(rest)) {
-      push(output, 'closed', 0.05, false)
+      pushConsonant(output, 'closed', 0.05)
       index += 1
     } else if (rest.startsWith('oo')) {
       push(output, 'round', 0.13, firstVowel, CLOSE_ROUND)
@@ -254,13 +284,13 @@ function compileLatinWord(word: string, output: TextVisemeCue[]): void {
       firstVowel = false
       index += 1
     } else if (/^[fv]/.test(rest)) {
-      push(output, 'narrow', 0.06, false)
+      pushConsonant(output, 'narrow', 0.06)
       index += 1
     } else if (/^[wq]/.test(rest)) {
-      push(output, 'round', 0.06, false, CLOSE_ROUND)
+      pushConsonant(output, 'round', 0.06, CLOSE_ROUND)
       index += 1
     } else {
-      push(output, 'narrow', 0.05, false)
+      pushConsonant(output, 'narrow', 0.05)
       index += pair.length > 0 ? 1 : lower.length
     }
   }
@@ -285,6 +315,11 @@ function push(
   })
 }
 
+function pushConsonant(output: TextVisemeCue[], viseme: SpeechViseme, duration: number, openness = 1): void {
+  push(output, viseme, duration, false, openness)
+  output.at(-1)!.consonant = true
+}
+
 function coalesce(input: TextVisemeCue[]): TextVisemeCue[] {
   const output: TextVisemeCue[] = []
   for (const cue of input) {
@@ -293,10 +328,14 @@ function coalesce(input: TextVisemeCue[]): TextVisemeCue[] {
     if (
       previous?.viseme === cue.viseme &&
       (previous.openness ?? 1) === (cue.openness ?? 1) &&
+      // Lips held shut through an ん are held apart from those of the p after it.
+      (cue.viseme !== 'closed' || previous.consonant === cue.consonant) &&
       previous.duration + cue.duration <= limit
     ) {
       previous.duration += cue.duration
       previous.emphasis ||= cue.emphasis
+      // Run into a vowel of its own shape, a consonant is part of it.
+      if (!cue.consonant) delete previous.consonant
     } else {
       output.push({ ...cue })
     }

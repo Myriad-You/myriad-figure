@@ -8,6 +8,8 @@ export interface SingingCue {
   end: number
   viseme: SpeechViseme
   emphasis: boolean
+  /** How far this vowel opens against its shape's usual opening (TextVisemeCue). Default 1. */
+  openness?: number
 }
 
 export interface SingingTimelineInput {
@@ -20,6 +22,8 @@ export interface SingingTimelineInput {
 const MAX_LINE_HOLD_SECONDS = 6
 const FALLBACK_TOKEN_SECONDS = 0.08
 const LAST_LINE_HOLD_SECONDS = 2.4
+/** The most a held note draws a consonant out: long enough for the lips to meet. */
+const SUNG_CONSONANT_SECONDS = 0.1
 
 export async function compileSingingTimeline(
   input: SingingTimelineInput,
@@ -102,6 +106,7 @@ async function stretchText(
   return stretchCues(compiled, start, duration)
 }
 
+/** Fits a text's mouth to the time it is sung in. A held note is held in its vowels, not in its consonants. */
 export function stretchCues(
   cues: readonly TextVisemeCue[],
   start: number,
@@ -112,15 +117,28 @@ export function stretchCues(
   const total = voiced.reduce((sum, cue) => sum + cue.duration, 0)
   if (voiced.length === 0 || total <= 0) return []
   const scale = duration / total
+  const consonant = (cue: TextVisemeCue) =>
+    Math.min(cue.duration * scale, Math.max(cue.duration, SUNG_CONSONANT_SECONDS))
+  let spared = 0
+  let vowels = 0
+  for (const cue of voiced) {
+    if (cue.consonant) spared += cue.duration * scale - consonant(cue)
+    else if (cue.viseme !== 'rest') vowels += cue.duration
+  }
+  const vowelScale = vowels > 0 ? scale + spared / vowels : scale
   const output: SingingCue[] = []
   let cursor = start
   for (const cue of voiced) {
-    const end = cursor + cue.duration * scale
+    const seconds = vowels > 0 && cue.consonant
+      ? consonant(cue)
+      : cue.duration * (cue.viseme === 'rest' ? scale : vowelScale)
+    const end = cursor + seconds
     output.push({
       start: cursor,
       end,
       viseme: cue.viseme,
       emphasis: cue.emphasis,
+      ...(cue.openness !== undefined ? { openness: cue.openness } : {}),
     })
     cursor = end
   }
@@ -136,6 +154,7 @@ export function coalesceCues(cues: readonly SingingCue[]): SingingCue[] {
     const previous = output.at(-1)
     if (
       previous?.viseme === cue.viseme &&
+      (previous.openness ?? 1) === (cue.openness ?? 1) &&
       cue.start <= previous.end + 0.01
     ) {
       previous.end = Math.max(previous.end, cue.end)
