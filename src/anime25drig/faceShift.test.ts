@@ -100,3 +100,62 @@ test('a change may pass through looks on the way, bending through them without s
     Math.random = random
   }
 })
+
+/** As a host that hands over the bearing it holds on every frame, or `once`; the composed drivers per frame. */
+function hold(once: boolean, seconds: number, ...bearing: [ReturnType<typeof look> | null, string | null, string, string[]?]): Anime25DDriver[] {
+  const random = Math.random
+  Math.random = () => 0.5
+  try {
+    const pose = controller()
+    pose.set(look('drowsy'), 0, 'drowsy', null)
+    play(pose, 0, 1.5)
+    const [held, face, shift, via] = bearing
+    const frames: Anime25DDriver[] = []
+    for (let i = 0; i < Math.round(seconds * FPS); i += 1) {
+      const at = 1.5 + i / FPS
+      if (i === 0 || !once) pose.set(held && structuredClone(held), at, face, shift, via && [...via])
+      frames.push(...play(pose, at, at + 1 / FPS))
+    }
+    return frames
+  } finally {
+    Math.random = random
+  }
+}
+
+test('the bearing she holds, handed over on every frame, still takes her through the looks on the way to where it ends', () => {
+  const frames = hold(false, 4, look('excited'), 'excited', 'ease', ['surprised'])
+  assert.ok(Math.max(...frames.map((frame) => frame.eyeWide)) > 0.75, 'surprised on the way')
+  assert.ok(Math.abs(frames.at(-1)!.eyeWide - 0.65) < 0.05, `then excited: ${frames.at(-1)!.eyeWide}`)
+  assert.deepEqual(frames, hold(true, 4, look('excited'), 'excited', 'ease', ['surprised']))
+})
+
+test('a face given without a pose starts her once, however often it is handed over', () => {
+  assert.deepEqual(hold(false, 2, null, 'excited', 'snap'), hold(true, 2, null, 'excited', 'snap'))
+})
+
+test('a bearing whose hold ran out is taken up again when handed over, without going the way round again', () => {
+  const pose = controller()
+  const brief = { ...look('excited'), holdMs: 2000 }
+  pose.set(brief, 0, 'excited', 'ease', ['surprised'])
+  play(pose, 0, 3)
+  // The hold runs out here: the wide eyes fall back to her own, unless the bearing is handed over again.
+  const wide = (frames: Anime25DDriver[]) => frames.map((frame) => frame.eyeWide)
+  const left = controller()
+  left.set(brief, 0, 'excited', 'ease', ['surprised'])
+  assert.ok(wide(play(left, 0, 6)).at(-1)! < 0.1)
+  const kept: Anime25DDriver[] = []
+  for (let at = 3; at < 6; at += 1 / FPS) {
+    pose.set(brief, at, 'excited', 'ease', ['surprised'])
+    kept.push(...play(pose, at, at + 1 / FPS))
+  }
+  assert.ok(Math.abs(wide(kept).at(-1)! - 0.65) < 0.05, `${wide(kept).at(-1)}`)
+  assert.ok(Math.max(...wide(kept)) < 0.75, `surprised again: ${Math.max(...wide(kept))}`)
+})
+
+test('the workbench plays the same look over again each time it is asked to', () => {
+  const pose = controller()
+  pose.preview('excited', 'ease', 0, ['surprised'])
+  play(pose, 0, 3)
+  pose.preview('excited', 'ease', 3, ['surprised'])
+  assert.ok(Math.max(...play(pose, 3, 5).map((frame) => frame.eyeWide)) > 0.75)
+})
