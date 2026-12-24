@@ -117,14 +117,15 @@ test('speech, singing and musical rest preserve the current negative bearing', (
   assert.equal(driver.lipCurve, 0.3)
 })
 
-test('a vowel that opens less (i against e) opens the jaw less, keeping its shape', () => {
-  const e = speechArticulationDriverPatch({ energy: 0.6, viseme: 'wide', amount: 0.6 })
-  const i = speechArticulationDriverPatch({ energy: 0.6, viseme: 'wide', amount: 0.6, openness: 0.6 })
-  assert.ok(i.jaw < e.jaw && Math.abs(i.jaw - e.jaw * 0.6) < 1e-9)
-  assert.equal(i.mouthWide, e.mouthWide)
+test('a vowel that opens less keeps its jaw, so that a u is drawn round and an i not shut', () => {
+  for (const [viseme, openness] of [['round', 0.65], ['wide', 0.72]] as const) {
+    const usual = speechArticulationDriverPatch({ energy: 0.6, viseme, amount: 0.6 })
+    assert.deepEqual(speechArticulationDriverPatch({ energy: 0.6, viseme, amount: 0.6, openness }), usual)
+  }
 })
 
-test('a round vowel keeps its jaw, so that a u is drawn round and not as a slit', () => {
-  const o = speechArticulationDriverPatch({ energy: 0.6, viseme: 'round', amount: 0.6 })
-  assert.deepEqual(speechArticulationDriverPatch({ energy: 0.6, viseme: 'round', amount: 0.6, openness: 0.65 }), o)
+test('an open mouth still opens as far as it is told: this is how sound without a text is kept off the accents', () => {
+  const usual = speechArticulationDriverPatch({ energy: 0.9, viseme: 'open', amount: 0.9 })
+  const held = speechArticulationDriverPatch({ energy: 0.9, viseme: 'open', amount: 0.9, openness: 0.6 })
+  assert.ok(Math.abs(held.jaw - usual.jaw * 0.6) < 1e-9)
 })

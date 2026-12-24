@@ -16,6 +16,8 @@ export interface TextVisemeCue {
   openness?: number
   /** A consonant beside a vowel, or a っ: however long a note is held, this is not what holds it. */
   consonant?: true
+  /** A っ: a silence in the voice, unlike the lips of a p. */
+  stop?: true
 }
 
 /** A u against an o, an i against an e. */
@@ -186,6 +188,7 @@ function compileJapanese(symbols: readonly string[], index: number, output: Text
   const next = hiragana(symbols[index + 1] ?? '')
   if (kana === 'っ') {
     pushConsonant(output, 'closed', 0.135)
+    output.at(-1)!.stop = true
     return
   }
   if (kana === 'ん') {
@@ -334,6 +337,7 @@ function coalesce(input: TextVisemeCue[]): TextVisemeCue[] {
     ) {
       previous.duration += cue.duration
       previous.emphasis ||= cue.emphasis
+      if (cue.stop) previous.stop = true
       // Run into a vowel of its own shape, a consonant is part of it.
       if (!cue.consonant) delete previous.consonant
     } else {
