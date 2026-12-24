@@ -129,7 +129,8 @@ export class DirectedPoseController {
    *
    * A host may hand over the bearing it holds on every frame. Asked for again,
    * it neither turns back to the first look on the way nor starts the shift
-   * over; once its hold has run out, it takes the pose up again directly.
+   * over; once its hold has run out, it takes the pose up again with the shift,
+   * but not by way of those looks.
    */
   set(
     pose: BodyPose | null | undefined,
@@ -143,10 +144,10 @@ export class DirectedPoseController {
     const again = asked === this.asked
     if (again && (this.route || time < this.expiresAt)) return
     this.asked = asked
-    this.head(pose, time, face, shift, again ? null : via)
+    this.setOut(pose, time, face, shift, again ? null : via)
   }
 
-  private head(
+  private setOut(
     pose: BodyPose | null | undefined,
     time: number,
     face?: string | null,
@@ -161,7 +162,7 @@ export class DirectedPoseController {
     const stops = (via ?? []).filter((stop) => stop !== face && facePose(stop))
     if (stops.length) {
       const [first, ...rest] = stops
-      this.head(facePose(first), time, null, shift ?? null, null, onTheWay)
+      this.setOut(facePose(first), time, null, shift ?? null, null, onTheWay)
       const way = faceShift(shift)
       this.route = { stops: rest, pose: pose ?? null, face: face ?? null, shift: shift ?? null, at: time + ((onTheWay ? 0 : way.pauseMs) + way.passMs) / 1000 }
       return
@@ -242,7 +243,7 @@ export class DirectedPoseController {
     if (!(dt > 0) || !Number.isFinite(dt)) return
     if (this.route && time >= this.route.at) {
       const { stops, pose, face, shift } = this.route
-      this.head(pose, time, face, shift, stops, true)
+      this.setOut(pose, time, face, shift, stops, true)
     }
     if (time >= this.expiresAt) this.pose = null
     this.acting.step(dt, time, (control) => this.capabilities.has(BODY_CONTROLS[control].capability))
