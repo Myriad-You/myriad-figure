@@ -66,3 +66,52 @@ test('leaves an empty timeline when there are no lyrics', async () => {
     [],
   )
 })
+
+async function sung(text: string, duration: number, locale?: string) {
+  return compileSingingTimeline({
+    verbatim: [{ time: 0, duration, text, words: [{ time: 0, duration, text }] }],
+    locale,
+  })
+}
+const seconds = (cue: { start: number, end: number }) => cue.end - cue.start
+
+test('a held note is held in its vowel, not with the lips shut', async () => {
+  for (const [text, locale] of [['ま', 'ja'], ['吗', 'zh'], ['ma', 'en']]) {
+    const [lips, vowel, ...rest] = await sung(text, 2, locale)
+    assert.equal(lips.viseme, 'closed')
+    assert.ok(seconds(lips) >= 0.09 && seconds(lips) <= 0.11, `${text} ${seconds(lips)}`)
+    assert.equal(vowel.viseme, 'open')
+    assert.ok(seconds(vowel) > 1.4)
+    assert.ok(Math.abs((rest.at(-1) ?? vowel).end - 2) < 1e-9)
+  }
+})
+
+test('a quick note keeps the consonant its share', async () => {
+  const [lips, vowel] = await sung('ま', 0.1, 'ja')
+  assert.ok(Math.abs(seconds(lips) / seconds(vowel) - 0.04 / 0.135) < 1e-6)
+})
+
+test('a consonant is not drawn out behind another cue of its shape, nor cut short of its own length', async () => {
+  // 3 s over さ ん ぽ: the ん has its beat with the lips shut, the p no more than its 0.1 s.
+  const lips = (await sung('さんぽ', 3, 'ja')).find((cue) => cue.viseme === 'closed')!
+  assert.ok(seconds(lips) < 1.1, `${seconds(lips)}`)
+  const stop = (await sung('いった', 3, 'ja')).find((cue) => cue.viseme === 'closed')!
+  assert.ok(seconds(stop) > 0.15 && seconds(stop) < 0.2, `${seconds(stop)}`)
+  // 是 is one shape from its consonant on: it holds its whole beat.
+  assert.ok(seconds((await sung('是我', 2, 'zh'))[0]) > 0.8)
+})
+
+test('a note that is all consonant is held in it', async () => {
+  for (const text of ['ん', 'っ']) {
+    const cues = await sung(text, 1, 'ja')
+    assert.equal(cues.length, 1)
+    assert.ok(Math.abs(seconds(cues[0]) - 1) < 1e-9)
+  }
+})
+
+test('a sung u stays smaller than an o, also right after it', async () => {
+  const [o, u, ...rest] = await sung('おう', 1, 'ja')
+  assert.equal(rest.length, 0)
+  assert.equal(o.openness ?? 1, 1)
+  assert.ok(u.openness! < 1)
+})

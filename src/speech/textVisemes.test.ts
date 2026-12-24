@@ -32,3 +32,44 @@ test('a Chinese final is held in its main vowel: 好 opens, 我 rounds, 五 roun
   assert.ok(wu.startsWith('round:') && Number(wu.split(':')[1]) < 1, wu)
   assert.ok(ni.startsWith('wide:') && Number(ni.split(':')[1]) < 1, ni)
 })
+
+async function mouths(text: string) {
+  return (await compileTextVisemes(text, 'ja')).map((cue) => cue.viseme)
+}
+
+test('every kana has a mouth, small ones, ん and ヴ too', async () => {
+  for (const [from, to] of ['ぁゖ', 'ァヶ']) {
+    for (let code = from.codePointAt(0)!; code <= to.codePointAt(0)!; code++) {
+      const kana = String.fromCodePoint(code)
+      assert.ok((await mouths(kana)).length > 0, kana)
+    }
+  }
+  assert.deepEqual(await mouths('ァヴヶ'), await mouths('ぁゔゖ'))
+})
+
+test('a small kana takes the beat of the one before it: きょ is held in its o, ティ in its i', async () => {
+  assert.deepEqual(await vowels('きょ', 'ja'), ['round:1'])
+  assert.deepEqual(await vowels('ティ', 'ja'), await vowels('い', 'ja'))
+  assert.deepEqual(await mouths('ファ'), ['round', 'open'])
+  assert.deepEqual(await mouths('ヴァ'), ['closed', 'open'])
+  assert.equal((await compileTextVisemes('ふゅ', 'ja')).length, 1)
+  assert.deepEqual(await vowels('トゥ', 'ja'), await vowels('う', 'ja'))
+  const [glide, vowel] = await compileTextVisemes('きょ', 'ja')
+  assert.ok(glide.consonant && glide.duration < vowel.duration / 2)
+})
+
+test('a small kana that only draws the vowel out leaves it its beat', async () => {
+  assert.deepEqual(await vowels('ねぇ', 'ja'), await vowels('ねえ', 'ja'))
+  assert.deepEqual(await vowels('だよぅ', 'ja'), await vowels('だよう', 'ja'))
+  assert.deepEqual(await vowels('とぅ', 'ja'), await vowels('とう', 'ja'))
+})
+
+test('the lips meet in an ん before a b, p or m, and not elsewhere', async () => {
+  assert.deepEqual(await mouths('ほん'), ['round', 'narrow'])
+  assert.deepEqual(await mouths('さんぽ'), ['open', 'closed', 'closed', 'round'])
+  assert.deepEqual(await mouths('サンバ'), ['open', 'closed', 'closed', 'open'])
+})
+
+test('a ー holds the vowel before it however long it runs', async () => {
+  assert.deepEqual(await vowels('ティーー', 'ja'), await vowels('いいい', 'ja'))
+})
