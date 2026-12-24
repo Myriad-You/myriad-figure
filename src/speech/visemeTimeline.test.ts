@@ -125,6 +125,32 @@ test('the mouth keeps to the voice: it starts with it, pauses in its pauses and 
   assert.equal(visemeAt(spans, 0.1)?.viseme, 'rest')
 })
 
+test('a small tsu shuts the mouth in the silence the voice makes for it, not over the vowel before', async () => {
+  const cues = await compileTextVisemes('ちょっとまって', 'ja-JP')
+  // Said unevenly: its first silence comes later than an even spread would put it.
+  const voicing = { voiceStart: 0, voiceEnd: 1.6, pauses: [[0.45, 0.62], [1.15, 1.32]] as const }
+  const spans = alignVisemeTimelineToAudio(cues, 1.6, voicing)
+  for (const [from, to] of voicing.pauses) {
+    assert.equal(visemeAt(spans, (from + to) / 2)?.viseme, 'closed')
+    assert.notEqual(visemeAt(spans, from - 0.02)?.viseme, 'closed')
+    assert.notEqual(visemeAt(spans, to + 0.02)?.viseme, 'closed')
+  }
+  // Without a silence of its own it is spread with the rest, as before.
+  const none = alignVisemeTimelineToAudio(cues, 1.6, { ...voicing, pauses: [] })
+  assert.deepEqual(none.map((span) => span.viseme), spans.map((span) => span.viseme))
+})
+
+test('the full stop a text ends on takes no pause within it, so the last sound is still given its mouth', () => {
+  const cues = [
+    { viseme: 'open' as const, duration: 0.8, emphasis: false },
+    { viseme: 'wide' as const, duration: 0.1, emphasis: false },
+    { viseme: 'rest' as const, duration: 0.34, emphasis: false },
+  ]
+  const spans = alignVisemeTimelineToAudio(cues, 1.2, { voiceStart: 0, voiceEnd: 1, pauses: [[0.7, 0.9]] })
+  assert.equal(visemeAt(spans, 0.97)?.viseme, 'wide')
+  assert.ok(Math.abs(spans.at(-1)!.endsAt - 1) < 1e-9)
+})
+
 test('without voicing the shapes are spread over the whole audio as before', () => {
   const cues = [{ viseme: 'open' as const, duration: 1, emphasis: false }]
   assert.deepEqual(alignVisemeTimelineToAudio(cues, 2, null), alignVisemeTimeline(cues, 2))

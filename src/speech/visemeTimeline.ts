@@ -125,8 +125,9 @@ export function audioVoicing(samples: Float32Array, sampleRate: number): AudioVo
 /**
  * The text's mouth shapes laid on the audio as it was spoken: the mouth
  * starts with the voice, stops with it, and the text's pauses (its commas
- * and full stops) fall in the audio's own pauses, in order; between those
- * anchors the shapes are spread evenly. Without voicing, spread over all.
+ * and full stops) fall in the audio's own pauses, in order, and then each っ
+ * in one of those left over, since it is a silence too; between those anchors
+ * the shapes are spread evenly. Without voicing, spread over all.
  */
 export function alignVisemeTimelineToAudio(
   cues: readonly TextVisemeCue[],
@@ -135,24 +136,24 @@ export function alignVisemeTimelineToAudio(
 ): VisemeSpan[] {
   if (!voicing || !(voicing.voiceEnd > voicing.voiceStart)) return alignVisemeTimeline(cues, audioDurationSeconds)
   const kept = cues.filter((cue) => Number.isFinite(cue.duration) && cue.duration > 0)
+  // The full stop a text ends on comes after the voice; no pause within it is that one.
+  while (kept.at(-1)?.viseme === 'rest') kept.pop()
   const nominal = kept.reduce((sum, cue) => sum + cue.duration, 0)
   if (nominal <= 0) return []
   // The text's own pauses, where they fall in its nominal time.
   const textPauses: [number, number][] = []
+  const textStops: [number, number][] = []
   let at = 0
   for (const cue of kept) {
-    if (cue.viseme === 'rest' && cue.duration >= TEXT_PAUSE_SECONDS) textPauses.push([at, at + cue.duration])
+    if (cue.duration >= TEXT_PAUSE_SECONDS) {
+      if (cue.viseme === 'rest') textPauses.push([at, at + cue.duration])
+      // A っ: the lips of a ま or a ぱ are shut for less.
+      else if (cue.viseme === 'closed' && cue.consonant) textStops.push([at, at + cue.duration])
+    }
     at += cue.duration
   }
-  const voiced = voicing.voiceEnd - voicing.voiceStart
-  const textShare = (pause: readonly [number, number]) => (pause[0] + pause[1]) / 2 / nominal
-  const audioShare = (pause: readonly [number, number]) => ((pause[0] + pause[1]) / 2 - voicing.voiceStart) / voiced
-  const matched = matchInOrder(textPauses.map(textShare), voicing.pauses.map(audioShare))
-  const anchors: [number, number][] = [[0, voicing.voiceStart]]
-  for (const [t, a] of matched) {
-    anchors.push([textPauses[t]![0], voicing.pauses[a]![0]], [textPauses[t]![1], voicing.pauses[a]![1]])
-  }
-  anchors.push([nominal, Math.min(audioDurationSeconds, voicing.voiceEnd)])
+  const whole: Anchor[] = [[0, voicing.voiceStart], [nominal, Math.min(audioDurationSeconds, voicing.voiceEnd)]]
+  const anchors = anchorPauses(anchorPauses(whole, textPauses, voicing.pauses), textStops, voicing.pauses)
   const place = (time: number): number => {
     for (let i = 1; i < anchors.length; i += 1) {
       const [n0, a0] = anchors[i - 1]!
@@ -169,6 +170,33 @@ export function alignVisemeTimelineToAudio(
     spans.push(spanOf(cue, place(cursor)))
   }
   return spans
+}
+
+/** A place in the text's nominal time, and where in the audio it is said. */
+type Anchor = [text: number, audio: number]
+
+/** `anchors` with the text's pauses put in the audio's, each within the stretch between two anchors it falls in. */
+function anchorPauses(
+  anchors: readonly Anchor[],
+  text: readonly (readonly [number, number])[],
+  audio: readonly (readonly [number, number])[],
+): Anchor[] {
+  const placed: Anchor[] = [anchors[0]!]
+  for (let i = 1; i < anchors.length; i += 1) {
+    const [n0, a0] = anchors[i - 1]!
+    const [n1, a1] = anchors[i]!
+    const inText = text.filter(([from, to]) => from >= n0 && to <= n1)
+    const inAudio = audio.filter(([from, to]) => from >= a0 && to <= a1)
+    const share = (pause: readonly [number, number], from: number, to: number) => ((pause[0] + pause[1]) / 2 - from) / (to - from)
+    // A stretch that is a pause already placed has nothing left to place in it.
+    if (n1 > n0 && a1 > a0 && !audio.some(([from, to]) => from === a0 && to === a1)) {
+      for (const [t, a] of matchInOrder(inText.map((pause) => share(pause, n0, n1)), inAudio.map((pause) => share(pause, a0, a1)))) {
+        placed.push([inText[t]![0], inAudio[a]![0]], [inText[t]![1], inAudio[a]![1]])
+      }
+    }
+    placed.push([n1, a1])
+  }
+  return placed
 }
 
 function spanOf(cue: TextVisemeCue, endsAt: number): VisemeSpan {
