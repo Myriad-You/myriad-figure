@@ -118,13 +118,36 @@ export class DirectedPoseController {
     this.capabilities = new Set(capabilities)
   }
 
+  /** What was last asked for, so the same thing asked again leaves what is already under way alone. */
+  private asked: string | null = null
+
   /**
    * The held pose; with `face`, also the look her face holds (null for none),
    * whose life plays over it. With `shift` (how she gets there, faceShifts)
    * the change starts from where every control is and how it is moving, not
    * from the old goals: nothing jumps, fades or plays out.
+   *
+   * A host may hand over the bearing it holds on every frame. Asked for again,
+   * it neither turns back to the first look on the way nor starts the shift
+   * over; once its hold has run out, it takes the pose up again with the shift,
+   * but not by way of those looks.
    */
   set(
+    pose: BodyPose | null | undefined,
+    time: number,
+    face?: string | null,
+    shift?: string | null,
+    via?: readonly string[] | null,
+  ): void {
+    const next = sanitizeBodyPose(pose)
+    const asked = JSON.stringify([next && poseKey(next), String(face), String(shift), via ?? []])
+    const again = asked === this.asked
+    if (again && (this.route || time < this.expiresAt)) return
+    this.asked = asked
+    this.setOut(pose, time, face, shift, again ? null : via)
+  }
+
+  private setOut(
     pose: BodyPose | null | undefined,
     time: number,
     face?: string | null,
@@ -139,7 +162,7 @@ export class DirectedPoseController {
     const stops = (via ?? []).filter((stop) => stop !== face && facePose(stop))
     if (stops.length) {
       const [first, ...rest] = stops
-      this.set(facePose(first), time, null, shift ?? null, null, onTheWay)
+      this.setOut(facePose(first), time, null, shift ?? null, null, onTheWay)
       const way = faceShift(shift)
       this.route = { stops: rest, pose: pose ?? null, face: face ?? null, shift: shift ?? null, at: time + ((onTheWay ? 0 : way.pauseMs) + way.passMs) / 1000 }
       return
@@ -179,11 +202,13 @@ export class DirectedPoseController {
 
   /** Workbench: her face takes a look on its own, as from the director, without a bearing, by way of `via`. */
   preview(face: string | null, shift: string | null, time: number, via?: readonly string[]): void {
+    this.asked = null
     this.set(face ? facePose(face) : null, time, face, shift, via)
   }
 
   /** The look her face holds, whose life plays over it while it holds; what it was doing settles from where it is. */
   setFace(face: string | null | undefined, time: number): void {
+    this.asked = null
     const dropped = this.acting.setFace(face ?? null, this.lifeOf(face), time)
     if (dropped.length) this.shiftFrom(dropped, null)
   }
@@ -218,7 +243,7 @@ export class DirectedPoseController {
     if (!(dt > 0) || !Number.isFinite(dt)) return
     if (this.route && time >= this.route.at) {
       const { stops, pose, face, shift } = this.route
-      this.set(pose, time, face, shift, stops, true)
+      this.setOut(pose, time, face, shift, stops, true)
     }
     if (time >= this.expiresAt) this.pose = null
     this.acting.step(dt, time, (control) => this.capabilities.has(BODY_CONTROLS[control].capability))
