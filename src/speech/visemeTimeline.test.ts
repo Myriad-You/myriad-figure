@@ -140,6 +140,23 @@ test('a small tsu shuts the mouth in the silence the voice makes for it, not ove
   assert.deepEqual(none.map((span) => span.viseme), spans.map((span) => span.viseme))
 })
 
+test('a comma has its silence before a small tsu does, and only a small tsu between two sounds has one', async () => {
+  const lay = async (text: string, locale: string, voiceEnd: number, pauses: [number, number][]) => {
+    const spans = alignVisemeTimelineToAudio(await compileTextVisemes(text, locale), voiceEnd, { voiceStart: 0, voiceEnd, pauses })
+    return (seconds: number) => visemeAt(spans, seconds)?.viseme
+  }
+  // One silence for both: it is the comma's.
+  assert.equal((await lay('ちょっと、まって', 'ja-JP', 1.6, [[0.5, 0.7]]))(0.6), 'rest')
+  // At the end, or against a comma, it takes none from inside.
+  assert.notEqual((await lay('ばかなのっ', 'ja-JP', 1, [[0.6, 0.73]]))(0.78), 'closed')
+  assert.notEqual((await lay('うるさいっ、もう', 'ja-JP', 1.8, [[0.6, 0.72], [1, 1.3]]))(0.75), 'rest')
+  // Two are one silence.
+  assert.notEqual((await lay('えっっそう', 'ja-JP', 1.4, [[0.3, 0.45], [0.8, 0.95]]))(0.6), 'closed')
+  // The lips of an mm or a pp are not silences.
+  assert.notEqual((await lay('Hmmm I do not know.', 'en-US', 2.4, [[0.8, 1.1]]))(0.95), 'closed')
+  assert.notEqual((await lay('I am so happy to see you.', 'en-US', 2.4, [[1.35, 1.5]]))(1.42), 'closed')
+})
+
 test('the full stop a text ends on takes no pause within it, so the last sound is still given its mouth', () => {
   const cues = [
     { viseme: 'open' as const, duration: 0.8, emphasis: false },
@@ -165,6 +182,8 @@ test('a place in the text is said where the voice says it: commas in the audio p
   assert.ok(Math.abs(place(7) - 1.8) < 1e-9, 'between, by share of the characters')
   assert.ok(Math.abs(place(10) - 2.1) < 1e-9, 'the last with the voice')
   assert.equal(textTimeOnAudio('你好', null), null)
+  const ended = textTimeOnAudio('你好呀，今天天气很好。', voicing)!
+  assert.ok(Math.abs(ended(10) - 2.1) < 1e-9 && Math.abs(ended(7) - 1.8) < 1e-9, 'a full stop at the end takes no time')
 })
 
 test('the text shapes the mouth, with the vowel\'s own opening; silence closes it', () => {

@@ -89,7 +89,7 @@ const FRAME_SECONDS = 0.01
 const MIN_PAUSE_SECONDS = 0.12
 /** A text rest at least this long is a pause to be placed (punctuation), not a gap. */
 const TEXT_PAUSE_SECONDS = 0.1
-/** What an unplaced pause costs, in shares of the utterance. */
+/** What an unplaced pause costs, in shares of the stretch it is placed in. */
 const SKIP_COST = 0.15
 
 /** Voiced start and end, and the pauses between, from the decoded samples. */
@@ -126,7 +126,7 @@ export function audioVoicing(samples: Float32Array, sampleRate: number): AudioVo
  * The text's mouth shapes laid on the audio as it was spoken: the mouth
  * starts with the voice, stops with it, and the text's pauses (its commas
  * and full stops) fall in the audio's own pauses, in order, and then each っ
- * in one of those left over, since it is a silence too; between those anchors
+ * between two sounds in one of those left over, since it is a silence too; between those anchors
  * the shapes are spread evenly. Without voicing, spread over all.
  */
 export function alignVisemeTimelineToAudio(
@@ -144,14 +144,16 @@ export function alignVisemeTimelineToAudio(
   const textPauses: [number, number][] = []
   const textStops: [number, number][] = []
   let at = 0
-  for (const cue of kept) {
-    if (cue.duration >= TEXT_PAUSE_SECONDS) {
-      if (cue.viseme === 'rest') textPauses.push([at, at + cue.duration])
-      // A っ: the lips of a ま or a ぱ are shut for less.
-      else if (cue.viseme === 'closed' && cue.consonant) textStops.push([at, at + cue.duration])
-    }
-    at += cue.duration
+  for (const [i, cue] of kept.entries()) {
+    const end = at + cue.duration
+    if (cue.viseme === 'rest' && cue.duration >= TEXT_PAUSE_SECONDS) textPauses.push([at, end])
+    // っっ is one silence. One with no sound after it is not between two: it is the voice's end, or part of a pause.
+    if (cue.stop && kept[i - 1]?.stop) textStops.at(-1)![1] = end
+    else if (cue.stop) textStops.push([at, end])
+    else if (cue.viseme === 'rest' && kept[i - 1]?.stop) textStops.pop()
+    at = end
   }
+  if (kept.at(-1)?.stop) textStops.pop()
   const whole: Anchor[] = [[0, voicing.voiceStart], [nominal, Math.min(audioDurationSeconds, voicing.voiceEnd)]]
   const anchors = anchorPauses(anchorPauses(whole, textPauses, voicing.pauses), textStops, voicing.pauses)
   const place = (time: number): number => {
@@ -263,7 +265,8 @@ export function textTimeOnAudio(
     }
     offset += symbol.length
   }
-  const length = text.length
+  // The full stop a text ends on is after the voice, as it is for the mouth.
+  const length = run || text.length
   const voiced = voicing.voiceEnd - voicing.voiceStart
   const matched = matchInOrder(
     pauses.map(([start, end]) => (start + end) / 2 / length),
