@@ -62,6 +62,8 @@ const VISEMES: readonly SpeechViseme[] = [
   'round',
   'narrow',
 ]
+/** The driver's own limit on a vowel's opening (speechArticulationDriverPatch). */
+const MAX_VOWEL_OPENNESS = 1.2
 
 export function dispatchMeropeSpeech(channel: FigureChannel, detail: unknown): void {
   const sanitized = meropeSpeechEventDetail(detail)
@@ -225,6 +227,9 @@ function sanitizeArticulation(value: unknown): SpeechArticulation | null {
     energy: energy === null ? null : clamp(energy, 0, 1),
     viseme: value.viseme as SpeechViseme,
     amount: clamp(value.amount, 0, 1),
+    ...(typeof value.openness === 'number' && Number.isFinite(value.openness)
+      ? { openness: clamp(value.openness, 0, MAX_VOWEL_OPENNESS) }
+      : {}),
   }
 }
 
