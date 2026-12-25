@@ -61,7 +61,7 @@ test('the player\'s refusals of a package or a pose arrive as FigureErrors with 
     return null
   }
   const cases: Array<[unknown, string, string]> = [
-    [caught(() => readAnime25DPlayback({ version: 10 } as never)), 'anime25dPlaybackVersion', 'This figure package is of version 10; this player reads versions 7, 8, 9.'],
+    [caught(() => readAnime25DPlayback({ version: 11 } as never)), 'anime25dPlaybackVersion', 'This figure package is of version 11; this player reads versions 7, 8, 9, 10.'],
     [caught(() => readAnime25DPlayback({ version: 7, engine: 7 } as never)), 'anime25dPlaybackInvalid', 'This figure package is malformed at engine.'],
     [caught(() => poseFromJSON('{"version":3}')), 'anime25dPoseVersion', 'This pose is of version 3; this player reads versions 1, 2.'],
   ]
