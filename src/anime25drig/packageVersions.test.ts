@@ -8,15 +8,20 @@ import { fixtureManifest } from '../testing/manifests.fixture'
 import { playManifestWithDefaultDirection } from './defaultPlayerRun.fixture'
 
 /**
- * A package is read by its version: the same package written in version 7 (as the importer writes it), in version 8
- * and in version 9 (the one the player holds every package in) passes the same checks and plays the same, frame for
- * frame, its pose corrections included.
+ * A package is read by its version: the same package written in version 7 (as the importer writes it), in version 8,
+ * in version 9 (the one the player holds those in) and in version 10 (version 9 with an optional `drawing`) passes the
+ * same checks and plays the same, frame for frame, its pose corrections included.
  */
 const manifests = [fixtureManifest('bust'), fixtureManifest('fullBody')]
 
 /** `manifest` with its package as the player holds it: in version 9. */
 function inVersion9(manifest: MeropeRigManifest): MeropeRigManifest {
   return { ...manifest, anime25dPlayback: readAnime25DPlayback(manifest.anime25dPlayback!) }
+}
+
+/** `manifest` with its package in version 10, saying nothing of how it is drawn. */
+function inVersion10(manifest: MeropeRigManifest): MeropeRigManifest {
+  return { ...manifest, anime25dPlayback: { ...readAnime25DPlayback(manifest.anime25dPlayback!), version: 10 } }
 }
 
 /** `manifest` with its package written in version 8. */
@@ -59,16 +64,17 @@ test('a package stored with sorted keys reads into version 9 and writes back to 
 })
 
 test('a package in any version the player reads is live and plays the same', async () => {
-  assert.deepEqual([...ANIME25D_PLAYBACK_VERSIONS_READ], [7, 8, 9])
+  assert.deepEqual([...ANIME25D_PLAYBACK_VERSIONS_READ], [7, 8, 9, 10])
   for (const manifest of manifests) {
-    const [v8, v9] = [inVersion8(manifest), inVersion9(manifest)]
-    assert.deepEqual([manifest, v8, v9].map(it => it.anime25dPlayback!.version), [7, 8, 9])
-    for (const it of [manifest, v8, v9]) assert.equal(isLiveMeropeManifest(it), true)
+    const [v8, v9, v10] = [inVersion8(manifest), inVersion9(manifest), inVersion10(manifest)]
+    assert.deepEqual([manifest, v8, v9, v10].map(it => it.anime25dPlayback!.version), [7, 8, 9, 10])
+    for (const it of [manifest, v8, v9, v10]) assert.equal(isLiveMeropeManifest(it), true)
     const v7Run = await playManifestWithDefaultDirection(manifest)
     assert.equal(v7Run.nonFinite, null)
     assert.deepEqual(await playManifestWithDefaultDirection(v8), v7Run)
     assert.deepEqual(await playManifestWithDefaultDirection(v9), v7Run)
-    // The corrections are drawn: without them it draws otherwise, so their axes were read in all three.
+    assert.deepEqual(await playManifestWithDefaultDirection(v10), v7Run)
+    // The corrections are drawn: without them it draws otherwise, so their axes were read in all four.
     const bare = structuredClone(manifest)
     delete bare.anime25dPlayback!.shellProfile.poseCorrections
     assert.notDeepEqual(await playManifestWithDefaultDirection(bare), v7Run)
@@ -77,7 +83,7 @@ test('a package in any version the player reads is live and plays the same', asy
 
 test('a package of a version the player does not read is not live, and the player refuses it by its version', async () => {
   const [manifest] = manifests
-  // One past the newest it reads (9): 10.
+  // One past the newest it reads (10): 11.
   const version = Math.max(...ANIME25D_PLAYBACK_VERSIONS_READ) + 1
   const unread = { ...manifest, anime25dPlayback: { ...manifest.anime25dPlayback!, version } } as unknown as MeropeRigManifest
   assert.equal(isLiveMeropeManifest(unread), false)
