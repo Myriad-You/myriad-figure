@@ -237,6 +237,7 @@ export class Anime25DPlayer {
 
   setSpeechProsody(plan: SpeechProsodyPlan | null): void {
     this.motion.speechExpression.setProsody(plan, this.stage.animationTime())
+    this.motion.speechHeadTurn.setProsody(plan, this.stage.animationTime())
   }
 
   enqueueSpeechText(text: string, locale?: string): void {

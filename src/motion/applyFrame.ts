@@ -168,7 +168,8 @@ function speechProsodyKey(
         `${accent.offsetMs}:${accent.intensity}:${accent.gesture ?? ''}`,
     )
     .join(',')
-  return `${prosody.utteranceId}|${prosody.startedAtMs}|${prosody.durationMs}|${accents}`
+  const turns = prosody.headTurns ? `|${JSON.stringify(prosody.headTurns)}` : ''
+  return `${prosody.utteranceId}|${prosody.startedAtMs}|${prosody.durationMs}|${accents}${turns}`
 }
 
 function applyBehaviorPlan(

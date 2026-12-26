@@ -109,6 +109,11 @@ export class AmbientMotionController {
     return this.resolve(now)
   }
 
+  /** Where her look is, or is on its way to: eyes and head together. */
+  getLookX(): number {
+    return this.targetX
+  }
+
   private beginLook(now: number): void {
     this.resolve(now)
     const moment: GlanceMoment = { turn: this.turn, speaking: this.speaking, gazeX: this.targetX, gazeY: this.targetY }
