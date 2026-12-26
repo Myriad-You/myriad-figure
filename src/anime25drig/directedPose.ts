@@ -394,8 +394,9 @@ export class DirectedPoseController {
       if (!this.capabilities.has(BODY_CONTROLS[key].capability)) continue
       target[BODY_CONTROL_DRIVERS[key]] += mappedControlValue(key, bow) * (1 - this.interruption(key))
     }
-    target.bodyLift = Math.max(-highest, Math.min(highest, target.bodyLift))
+    // Remembered as composed: a change of face takes the move back out of it (carryOn).
     if (final) this.remember(target)
+    target.bodyLift = Math.max(-highest, Math.min(highest, target.bodyLift))
   }
 
   /** What the final composition shows, for a change of face to carry on from. */

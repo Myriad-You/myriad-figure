@@ -169,6 +169,12 @@ test('a move over a look that has her risen already lifts her no further than 1'
   const startled = play(pose, 1.5, 2.5)
   assert.ok(startled.some((frame) => frame.eyeWide > 0.5), 'the move played')
   assert.ok(Math.max(...startled.map((frame) => frame.bodyLift)) <= 1)
+  // Nor does she sink when her look changes to another as risen under the move.
+  pose.setScore({ id: 2, beats: [{ id: '2:0', atMs: 0, move: { kind: 'startle', amount: 1, count: 1, tempo: 1 } }] }, 3, 0)
+  const under = play(pose, 3, 3.35)
+  pose.set({ targets: { torsoRise: 1, eyeSmile: 0.5 }, transitionMs: 200, holdMs: 0 }, 3.35, 'happy', 'slow')
+  const changed = [...under, ...play(pose, 3.35, 5)].map((frame) => frame.bodyLift)
+  assert.ok(Math.min(...changed) > 0.95 && Math.max(...changed) <= 1, `${Math.min(...changed)} ${Math.max(...changed)}`)
   // A host that asks for more is left it.
   const asked = { ...IDENTITY_DRIVER, bodyLift: 1.3 }
   controller().write(asked, false)
