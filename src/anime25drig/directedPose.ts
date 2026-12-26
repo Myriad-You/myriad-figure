@@ -363,6 +363,8 @@ export class DirectedPoseController {
    * axis instead of being held still with the rest: a held tilt still nods as she talks.
    */
   write(target: Anime25DDriver, vocalizing: boolean, riding?: Readonly<Partial<Record<PoseKey, number>>>, final = riding !== undefined): void {
+    // The figure draws a rise past 1 for a host that asks for it: a move over a look's own rise does not.
+    const highest = Math.max(1, Math.abs(target.bodyLift))
     for (const [key, axis] of this.axes) {
       const driver = BODY_CONTROL_DRIVERS[key]
       if (this.policy?.[controlChannel(key)] === 'preview') continue
@@ -392,6 +394,7 @@ export class DirectedPoseController {
       if (!this.capabilities.has(BODY_CONTROLS[key].capability)) continue
       target[BODY_CONTROL_DRIVERS[key]] += mappedControlValue(key, bow) * (1 - this.interruption(key))
     }
+    target.bodyLift = Math.max(-highest, Math.min(highest, target.bodyLift))
     if (final) this.remember(target)
   }
 

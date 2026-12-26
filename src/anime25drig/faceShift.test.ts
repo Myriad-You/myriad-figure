@@ -159,3 +159,18 @@ test('the workbench plays the same look over again each time it is asked to', ()
   pose.preview('excited', 'ease', 3, ['surprised'])
   assert.ok(Math.max(...play(pose, 3, 5).map((frame) => frame.eyeWide)) > 0.75)
 })
+
+test('a move over a look that has her risen already lifts her no further than 1', () => {
+  const pose = controller()
+  pose.set({ targets: { torsoRise: 1 }, transitionMs: 200, holdMs: 0 }, 0)
+  const risen = play(pose, 0, 1.5).at(-1)!
+  assert.ok(risen.bodyLift > 0.95, `${risen.bodyLift}`)
+  pose.setScore({ id: 1, beats: [{ id: '1:0', atMs: 0, move: { kind: 'startle', amount: 1, count: 1, tempo: 1 } }] }, 1.5, 0)
+  const startled = play(pose, 1.5, 2.5)
+  assert.ok(startled.some((frame) => frame.eyeWide > 0.5), 'the move played')
+  assert.ok(Math.max(...startled.map((frame) => frame.bodyLift)) <= 1)
+  // A host that asks for more is left it.
+  const asked = { ...IDENTITY_DRIVER, bodyLift: 1.3 }
+  controller().write(asked, false)
+  assert.equal(asked.bodyLift, 1.3)
+})
