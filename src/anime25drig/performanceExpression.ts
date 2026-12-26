@@ -34,6 +34,7 @@ export class PerformanceExpressionController {
   private touchLevel = 0
   private sampledTouch: { behaviorId: string; reaction: TouchReaction } | null = null
   private directedLevel = 0
+  private feelingLevel = 0
   private readonly touchOffset: PerformanceExpressionOffset = { ...ZERO_OFFSET }
 
   playBehaviorUnits(
@@ -135,6 +136,7 @@ export class PerformanceExpressionController {
     this.touchLevel = 0
     this.sampledTouch = null
     this.directedLevel = 0
+    this.feelingLevel = 0
     this.activeQuality = null
     for (const cue of this.cues) {
       if (now < cue.start || now >= cue.end) continue
@@ -155,6 +157,7 @@ export class PerformanceExpressionController {
       if (cue.isTouch) this.touchLevel = Math.max(this.touchLevel, cue.unitKey !== null ? 1 : envelope)
       if (envelope <= 0) continue
       if (!cue.isTouch) this.directedLevel = Math.max(this.directedLevel, envelope)
+      if (!cue.conversational) this.feelingLevel = Math.max(this.feelingLevel, envelope)
       if (envelope > this.activeLevel) {
         this.activeLevel = envelope
         this.activeQuality = cue.quality
@@ -195,6 +198,11 @@ export class PerformanceExpressionController {
 
   getAmbientMotionScale(): number {
     return this.ambientScale * (1 - LIVE_CUE_AMBIENT_DAMP * this.activeLevel)
+  }
+
+  /** How far a cue that is more than a part of talking (a feeling, a thought, a touch) is showing. */
+  getFeelingLevel(): number {
+    return this.feelingLevel
   }
 
   getActiveLevel(): number {

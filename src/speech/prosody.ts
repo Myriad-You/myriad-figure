@@ -13,9 +13,36 @@ export interface SpeechProsodyTimeline {
   accents: readonly SpeechAccentAnchor[]
 }
 
+/**
+ * One turn of her head as she talks: it leaves at `offsetMs`, takes `turnMs` to reach `yaw`, stays, and from
+ * `untilMs` takes `returnMs` to come back.
+ */
+export interface SpeechHeadTurn {
+  /** The same turn keeps its id as the plan is restated. */
+  id: string
+  offsetMs: number
+  untilMs: number
+  /** Put off by a look, it may stay this late instead; `untilMs` when absent. */
+  latestMs?: number
+  /** Driver units (headYaw), her own left or right by sign. */
+  yaw: number
+  turnMs: number
+  returnMs: number
+  /** Moves a little on to another angle while held, on a stressed word. */
+  beat?: { offsetMs: number, yaw: number }
+}
+
+export interface SpeechHeadTurns {
+  /** The turn, with whatever else already turns her head the same way, stays within this. */
+  reach: number
+  turns: readonly SpeechHeadTurn[]
+}
+
 export interface SpeechProsodyPlan extends SpeechProsodyTimeline {
   utteranceId: string
   startedAtMs: number
+  /** Her head's turns over the utterance; without it nothing is laid over her pose. */
+  headTurns?: SpeechHeadTurns
 }
 
 /** What an utterance's text is, for placing its accents. */

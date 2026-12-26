@@ -10,6 +10,8 @@ import { clamp, finiteOrZero, intentExpressionOffset, OFFSET_KEYS, smootherstep 
 import { MIN_STICKER_FADE_OUT } from './performanceMotion'
 import { touchExpressionPatch } from './touchExpression'
 
+const CONVERSATIONAL_CUES: ReadonlySet<CueIntent> = new Set(['greet', 'respond', 'question', 'emphasize', 'listen'])
+
 export function performanceUnitAmount(
   intensity: number,
   quality: Readonly<BehaviorQuality>,
@@ -54,6 +56,7 @@ export function scheduledCueFromUnit(
   return {
     behaviorId: unit.behaviorId,
     thinking: !touch && intent === 'think',
+    conversational: !touch && CONVERSATIONAL_CUES.has(intent),
     unitKey: motionUnitKey(unit),
     touchResponseStart: touch ? start : undefined,
     isTouch: touch,

@@ -60,6 +60,8 @@ export interface PerformanceExpressionTarget {
 
 export interface ScheduledExpressionCue {
   thinking?: boolean
+  /** Part of how she talks (a reply's greeting, question or stress), not a feeling. */
+  conversational?: boolean
   behaviorId: string
   unitKey: string | null
   start: number

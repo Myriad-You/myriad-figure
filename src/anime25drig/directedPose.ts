@@ -58,6 +58,8 @@ interface PendingShift {
   shift: FaceShift
 }
 
+const CALM_FACES: ReadonlySet<string> = new Set(['plain', 'content', 'tender', 'smug', 'teasing'])
+
 /** Full target restatements with continuous retarget/release, on the player's clock. */
 export class DirectedPoseController {
   private pose: BodyPose | null = null
@@ -118,6 +120,14 @@ export class DirectedPoseController {
     this.capabilities = new Set(capabilities)
   }
 
+  /** The look her face was last given to hold. */
+  private held: string | null = null
+
+  /** Whether her face holds a look with a feeling of its own, not a mild smile. */
+  holdsFeeling(): boolean {
+    return this.held !== null && !CALM_FACES.has(this.held)
+  }
+
   /** What was last asked for, so the same thing asked again leaves what is already under way alone. */
   private asked: string | null = null
 
@@ -144,6 +154,7 @@ export class DirectedPoseController {
     const again = asked === this.asked
     if (again && (this.route || time < this.expiresAt)) return
     this.asked = asked
+    this.held = face ?? null
     this.setOut(pose, time, face, shift, again ? null : via)
   }
 
@@ -209,6 +220,7 @@ export class DirectedPoseController {
   /** The look her face holds, whose life plays over it while it holds; what it was doing settles from where it is. */
   setFace(face: string | null | undefined, time: number): void {
     this.asked = null
+    this.held = face ?? null
     const dropped = this.acting.setFace(face ?? null, this.lifeOf(face), time)
     if (dropped.length) this.shiftFrom(dropped, null)
   }

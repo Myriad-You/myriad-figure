@@ -27,6 +27,7 @@ import {
   RandomActionController,
 } from './randomAction'
 import { CoSpeechExpressionController } from './speechExpression'
+import { SpeechHeadTurnController } from './speechHeadTurn'
 import { AutoSpeechController } from './speechMotion'
 import { STANDING_IDLE_ROLL_SHARE } from './standing'
 import { StylizedExpressionMotionController } from './stylizedExpressionMotion'
@@ -77,6 +78,7 @@ export class Anime25DMotionComposer {
   readonly behaviorMotion = new Anime25DBehaviorMotionController()
   readonly speechMotion = new AutoSpeechController()
   readonly speechExpression = new CoSpeechExpressionController()
+  readonly speechHeadTurn = new SpeechHeadTurnController()
   readonly singingGroove: SingingGrooveController
   readonly motionEnvelopeResult = {
     clippedEnergy: 0,
@@ -100,6 +102,8 @@ export class Anime25DMotionComposer {
   private readonly directedAuthority = { ...IDENTITY_DRIVER }
   private readonly directedAuthorityTarget = { ...IDENTITY_DRIVER }
   private readonly directedAuthorityResponse = new PoseResponseController()
+  /** Her head's turn and her eyes without the turns of her speech, which are laid over them last. */
+  private unturned: { headYaw: number, gazeX: number } | null = null
   private unblinkedEyeOpenL = 1
   private unblinkedEyeOpenR = 1
   /** Her eyes as shown before any blink, for how far off the next blink is (only lidL, lidR and eyeWide are read). */
@@ -213,6 +217,10 @@ export class Anime25DMotionComposer {
 
   step(dt: number, input: MotionComposerInput): void {
     const t = input.time
+    if (this.unturned) {
+      Object.assign(this.current, this.unturned)
+      this.unturned = null
+    }
     this.directedPose.setPolicy(input.policy)
     this.directedPose.setTouchShare(this.performanceExpression.getTouchShare())
     const target = input.target
@@ -488,5 +496,27 @@ export class Anime25DMotionComposer {
         this.current.eyeSqueeze,
       ) > 0.03,
     )
+    this.speechHeadTurn.sample(controlTime, {
+      free:
+        speaking &&
+        !singing &&
+        !target.thinking &&
+        !pointerDriven &&
+        input.policy.headBody !== 'preview' &&
+        input.policy.headBody !== 'music' &&
+        this.performanceExpression.getTouchShare() <= 0 &&
+        this.performanceExpression.getFeelingLevel() <= 0 &&
+        !this.directedPose.holdsFeeling() &&
+        this.directedPose.weight('headTurn') <= 0.02 &&
+        Math.max(sticker, tgt.eyeCry, tgt.eyeDizzy, tgt.eyeSqueeze) <= 0.03,
+      headYaw: this.current.headYaw,
+      gazeX: this.current.gazeX,
+      lookX: this.ambientMotion.getLookX(),
+    })
+    if (this.speechHeadTurn.yaw !== 0) {
+      this.unturned = { headYaw: this.current.headYaw, gazeX: this.current.gazeX }
+      this.current.headYaw += this.speechHeadTurn.yaw
+      this.current.gazeX += this.speechHeadTurn.gaze
+    }
   }
 }
